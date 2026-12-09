@@ -502,3 +502,13 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Sixes generated runtime files (keep local; do not commit)
+/game/mod_tf_win64.exe
+/game/mod_hl2mp_win64.exe
+/game/steam_appid.txt
+/game/mod_tf/GameState.txt
+/game/mod_tf/stats.txt
+/game/mod_tf/voice_ban.dt
+/game/mod_tf/cfg/
+/game/platform/config/

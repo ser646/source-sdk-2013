@@ -510,5 +510,11 @@ FodyWeavers.xsd
 /game/mod_tf/GameState.txt
 /game/mod_tf/stats.txt
 /game/mod_tf/voice_ban.dt
-/game/mod_tf/cfg/
+/game/mod_tf/cfg/*
+
+# Sixes match configs are version-controlled game data, not runtime output.
+!game/mod_tf/cfg/sixes_6v6.cfg
+!game/mod_tf/cfg/sixes_base.cfg
+!game/mod_tf/cfg/sixes_whitelist.txt
+
 /game/platform/config/

@@ -6005,6 +6005,34 @@ void CTFPlayer::PhysObjectWake()
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Sixes mode cap - resolve a wanted team against the per-team player
+//          limit. Returns the wanted team if it has room, otherwise the other
+//          team if that one still has room, or TEAM_SPECTATOR when both are full.
+//-----------------------------------------------------------------------------
+static int SixesResolveJoinTeam( int iWantedTeam )
+{
+	int nSixesMaxPerTeam = TFGameRules() ? TFGameRules()->GetSixesMaxPerTeam() : 0;
+
+	if ( nSixesMaxPerTeam <= 0 || iWantedTeam < FIRST_GAME_TEAM )
+		return iWantedTeam;
+
+	CTFTeam *pWantedTeam = TFTeamMgr()->GetTeam( iWantedTeam );
+	if ( !pWantedTeam || pWantedTeam->GetNumPlayers() >= nSixesMaxPerTeam )
+	{
+		int iOtherTeam = ( iWantedTeam == TF_TEAM_RED ) ? TF_TEAM_BLUE : TF_TEAM_RED;
+		CTFTeam *pOtherTeam = TFTeamMgr()->GetTeam( iOtherTeam );
+
+		if ( pOtherTeam && pOtherTeam->GetNumPlayers() < nSixesMaxPerTeam )
+			return iOtherTeam;
+
+		// teams are full....join team Spectator for now
+		return TEAM_SPECTATOR;
+	}
+
+	return iWantedTeam;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 int CTFPlayer::GetAutoTeam( int nPreferedTeam /*= TF_TEAM_AUTOASSIGN*/ )
@@ -6158,7 +6186,7 @@ int CTFPlayer::GetAutoTeam( int nPreferedTeam /*= TF_TEAM_AUTOASSIGN*/ )
 
 			if ( !bKick || TheTFBots().RemoveBotFromTeamAndKick( iTeam ) )
 			{
-				return iTeam;
+				return SixesResolveJoinTeam( iTeam );
 			}
 
 			// If kick needed but failed, fall through to default logic
@@ -6191,7 +6219,7 @@ int CTFPlayer::GetAutoTeam( int nPreferedTeam /*= TF_TEAM_AUTOASSIGN*/ )
 		}
 	}
 
-	return iTeam;
+	return SixesResolveJoinTeam( iTeam );
 }
 
 //-----------------------------------------------------------------------------
@@ -6430,6 +6458,18 @@ void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
 					ShowViewPortPanel( PANEL_TEAM );
 					return;
 				}
+			}
+		}
+
+		// Sixes mode: refuse to join a team that is already at its maximum size.
+		if ( TFGameRules() && TFGameRules()->GetSixesMaxPerTeam() > 0 )
+		{
+			CTFTeam *pTeam = TFTeamMgr()->GetTeam( iTeam );
+			if ( pTeam && pTeam->GetNumPlayers() >= TFGameRules()->GetSixesMaxPerTeam() )
+			{
+				// come up with a better way to tell the player they tried to join a full team!
+				ShowViewPortPanel( PANEL_TEAM );
+				return;
 			}
 		}
 

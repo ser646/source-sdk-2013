@@ -822,6 +822,9 @@ ConVar tf_tournament_classlimit_engineer( "tf_tournament_classlimit_engineer", "
 ConVar tf_tournament_classchange_allowed( "tf_tournament_classchange_allowed", "1", FCVAR_REPLICATED, "Allow players to change class while the game is active?.\n" );
 ConVar tf_tournament_classchange_ready_allowed( "tf_tournament_classchange_ready_allowed", "1", FCVAR_REPLICATED, "Allow players to change class after they are READY?.\n" );
 
+// Sixes: hard per-team player cap enforced on join/auto-assign (see tf_player.cpp). 0 disables the cap.
+ConVar sixes_max_per_team( "sixes_max_per_team", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes mode: maximum number of players allowed on each team. 0 disables the cap." );
+
 ConVar tf_classlimit( "tf_classlimit", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Limit on how many players can be any class (i.e. tf_class_limit 2 would limit 2 players per class).\n", true, 0.f, false, 0.f );
 ConVar tf_player_movement_restart_freeze( "tf_player_movement_restart_freeze", "1", FCVAR_REPLICATED, "When set, prevent player movement during round restart" );
 
@@ -17689,6 +17692,15 @@ int CTFGameRules::GetClassLimit( int iClass )
 	}
 
 	return NO_CLASS_LIMIT;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Sixes max players per team (0 = cap disabled). Read by the join
+//          logic in tf_player.cpp and by the client team menu.
+//-----------------------------------------------------------------------------
+int CTFGameRules::GetSixesMaxPerTeam( void ) const
+{
+	return sixes_max_per_team.GetInt();
 }
 
 //-----------------------------------------------------------------------------

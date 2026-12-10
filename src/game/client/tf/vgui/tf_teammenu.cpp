@@ -811,9 +811,13 @@ void CTFTeamMenu::OnTick()
 	
 	int iCurrentTeam = pLocalPlayer->GetTeamNumber();
 
+	// Sixes: per-team player cap (0 = disabled); mirrors the server-side check.
+	int nSixesMaxPerTeam = pRules->GetSixesMaxPerTeam();
+
 	if ( ( bUnbalanced && iHeavyTeam == TF_TEAM_RED ) || 
 		 ( pRules->WouldChangeUnbalanceTeams( TF_TEAM_RED, iCurrentTeam ) ) ||
 		 ( bHighlander && GetGlobalTeam( TF_TEAM_RED )->GetNumPlayers() >= TF_LAST_NORMAL_CLASS - 1 ) ||
+		 ( nSixesMaxPerTeam > 0 && GetGlobalTeam( TF_TEAM_RED )->GetNumPlayers() >= nSixesMaxPerTeam ) ||
 		 ( pRules->IsMannVsMachineMode() && ( GetGlobalTeam( TF_TEAM_RED )->GetNumPlayers() >= tf_mvm_defenders_team_size.GetInt() ) )	 )
 	{
 		m_bRedDisabled = true;
@@ -822,6 +826,7 @@ void CTFTeamMenu::OnTick()
 	if ( ( bUnbalanced && iHeavyTeam == TF_TEAM_BLUE ) || 
 		 ( pRules->WouldChangeUnbalanceTeams( TF_TEAM_BLUE, iCurrentTeam ) ) ||
 		 ( bHighlander && GetGlobalTeam( TF_TEAM_BLUE )->GetNumPlayers() >= TF_LAST_NORMAL_CLASS - 1 ) ||
+		 ( nSixesMaxPerTeam > 0 && GetGlobalTeam( TF_TEAM_BLUE )->GetNumPlayers() >= nSixesMaxPerTeam ) ||
 		 ( pRules->IsMannVsMachineMode() ) )
 	{
 		m_bBlueDisabled = true;

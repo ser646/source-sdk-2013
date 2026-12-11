@@ -825,13 +825,10 @@ ConVar tf_tournament_classchange_ready_allowed( "tf_tournament_classchange_ready
 // Sixes: hard per-team player cap enforced on join/auto-assign (see tf_player.cpp). 0 disables the cap.
 ConVar sixes_max_per_team( "sixes_max_per_team", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes mode: maximum number of players allowed on each team. 0 disables the cap." );
 
-// Sixes: master switch for the role/lobby system (Patch #3+). Independent of sixes_max_per_team:
-// with this at 0 everything behaves exactly like vanilla TF2 plus Patch #1 cap enforcement only.
-ConVar sixes_enabled( "sixes_enabled", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: enable the role-based team/class assignment system (server-authoritative role slots; classic jointeam/joinclass are blocked for players without a role slot)." );
-
-// Sixes Patch #4: with sixes_enabled also set, opening the team UI (team_ui_setup after
-// briefing / map info) opens the role lobby panel instead of the classic team doors.
-ConVar sixes_lobby( "sixes_lobby", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: replace the classic team selection screen with the role lobby panel when players join." );
+// Sixes: master switch for the complete role/lobby system (Patch #3+). Independent
+// of sixes_max_per_team: when disabled, the role system is inactive and vanilla
+// team/class selection remains available (Patch #1 player cap is still independent).
+ConVar sixes_enabled( "sixes_enabled", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: enable the complete role-based team/class selection system and its mandatory role lobby." );
 
 // Sixes Patch #4: replicated snapshot of role-slot occupancy read by the client lobby UI.
 // Format: 12 characters - RED slots in role order (flank_scout..medic), then BLUE slots;
@@ -17748,15 +17745,6 @@ bool CTFGameRules::GetSixesEnabled( void ) const
 }
 
 //-----------------------------------------------------------------------------
-// Purpose: Sixes Patch #4 lobby switch. The lobby panel opens when this AND
-//          GetSixesEnabled() are true (see the team_ui_setup handler in tf_player.cpp).
-//-----------------------------------------------------------------------------
-bool CTFGameRules::GetSixesLobbyMode( void ) const
-{
-	return sixes_lobby.GetBool();
-}
-
-//-----------------------------------------------------------------------------
 // Purpose: Read-only access to the replicated slot map for client UI code.
 //          The server (see SixesPublishSlotMap) is the only writer.
 //-----------------------------------------------------------------------------
@@ -17768,11 +17756,10 @@ const char *CTFGameRules::GetSixesSlotMap( void ) const
 #ifdef GAME_DLL
 //-----------------------------------------------------------------------------
 // Purpose: Sixes role-slot occupancy bookkeeping (server authoritative).
-//          Slots map [team][role] -> player entindex (SIXES_ROLE_SLOT_EMPTY when
-//          free). The getter validates that a recorded entindex still points at a
-//          connected player on the expected team and self-clears stale entries -
-//          this also covers disconnect edges the engine may skip during game-over
-//          states (see docs/role-selection-design.md, section 13.1).
+//          Slots map [team][role] -> server-assigned player userid (or
+//          SIXES_ROLE_SLOT_EMPTY). The getter resolves the userid to a connected
+//          player on the expected team and self-clears stale entries, so a recycled
+//          edict index can never transfer a role to a different connection.
 //-----------------------------------------------------------------------------
 
 // Resolve a slot by server-assigned userid rather than edict index. Edict indices

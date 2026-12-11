@@ -14167,9 +14167,9 @@ bool CTFGameRules::BHavePlayers( void )
 	// Sixes must never fall back to vanilla "any player can start" behavior.
 	// The complete role roster and team ready-up are mandatory; if an operator
 	// disables tournament ready mode, fail closed until it is restored.
+	static bool s_bWarnedSixesReadymodeDisabled = false;
 	if ( GetSixesEnabled() && State_Get() == GR_STATE_PREGAME && !UsePlayerReadyStatusMode() )
 	{
-		static bool s_bWarnedSixesReadymodeDisabled = false;
 		if ( !s_bWarnedSixesReadymodeDisabled )
 		{
 			Warning( "Sixes is enabled but tournament ready mode is disabled; refusing to start until readymode is enabled.\\n" );
@@ -14180,7 +14180,6 @@ bool CTFGameRules::BHavePlayers( void )
 	else if ( UsePlayerReadyStatusMode() )
 	{
 		// Clear the warning latch once ready mode is restored.
-		static bool s_bWarnedSixesReadymodeDisabled = false;
 		s_bWarnedSixesReadymodeDisabled = false;
 	}
 

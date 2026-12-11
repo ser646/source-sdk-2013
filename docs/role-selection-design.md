@@ -268,6 +268,23 @@ Weryfikacja statyczna nie zastępuje kompilacji ani testu live. Należy sprawdzi
 ponowne kliknięcie tej samej roli po wymuszonej zmianie klasy oraz potwierdzić,
 że odliczanie ready-up zostaje zresetowane.
 
+## 9.2 Patch #16 — egzekwowanie klasy w serwerowym handlerze
+
+Audyt wykazał, że sama walidacja komendy klienta `joinclass` nie pokrywa
+wszystkich wywołań: inne systemy serwera mogą wywołać
+`CTFPlayer::HandleCommand_JoinClass()` bez przechodzenia przez dispatcher
+komend klienta.
+
+Patch #16 dodaje kontrolę bezpośrednio w tym wspólnym handlerze, po rozwiązaniu
+klasy (również dla `random` i `auto`), a przed dalszymi skutkami zmiany:
+- gracz Sixes musi posiadać aktywny slot roli;
+- żądana klasa musi odpowiadać klasie tej roli;
+- wywołanie bez slotu lub z inną klasą jest odrzucane.
+
+To uzupełnia, a nie zastępuje, kontrolę komendy klienta i bramkę startu meczu.
+Nadal potrzebny jest audyt innych bezpośrednich wywołań
+`SetDesiredPlayerClassIndex()` oraz kompilacja i testy live.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

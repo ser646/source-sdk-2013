@@ -7419,7 +7419,7 @@ void CTFPlayer::HandleCommand_JoinClass( const char *pClassName, bool bAllowSpaw
 		int iRequiredClass = SixesRoles_ClassForRole( iRole );
 		if ( iClass != iRequiredClass )
 		{
-			Warning( "Blocked internal class change for %s: Sixes role '%s' requires class %d, requested %d.\\n",
+			Warning( "Blocked internal class change for %s: Sixes role '%s' requires class %d, requested %d.\n",
 				GetPlayerName(), SixesRoles_DisplayName( iRole ), iRequiredClass, iClass );
 			ClientPrint( this, HUD_PRINTCENTER, "Your Sixes role determines your class." );
 			return;

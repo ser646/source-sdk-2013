@@ -32,6 +32,11 @@ CTFSixesLobbyPanel::CTFSixesLobbyPanel( IViewPort *pViewPort ) : BaseClass( NULL
 {
 	m_pViewPort = pViewPort;
 
+	// The stock TF class-selection frame is promoted to the VGUI popup layer.
+	// Do the same here so the role lobby is not hidden behind the client HUD
+	// composition layer while still remaining parented to the viewport.
+	MakePopup();
+
 	// load the scheme early so BuildControls() below picks up its fonts/colours
 	SetScheme( "ClientScheme" );
 

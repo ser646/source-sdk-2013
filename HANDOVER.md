@@ -3,7 +3,7 @@
 Gałąź: `sixes/dev`. ostatni commit przed tym dokumentem: `1df1c2b1` (Patch #1).
 Ten commit = Patch #4 (Role Lobby) jako **WIP — weryfikacja renderowania otwarta**.
 
-Uwaga konfiguracyjna: `game/mod_tf/cfg/sixes_6v6.cfg` nadal ustawia limit 6v6, ale celowo nie włącza `sixes_enabled 1`. Nie włączaj egzekwowania ról w domyślnym cfg, dopóki lobby nie przejdzie testu renderowania na żywo — w przeciwnym razie gracze mogliby zostać zablokowani bez widocznego UI.
+Uwaga konfiguracyjna: `sixes_base.cfg` włącza wbudowany turniejowy ready-up, a `sixes_6v6.cfg` wymaga sześciu gotowych graczy na każdej drużynie. `sixes_6v6.cfg` nadal celowo nie włącza `sixes_enabled 1`: egzekwowanie ról pozostaje wyłączone w domyślnym cfg, dopóki lobby nie przejdzie testu renderowania na żywo — w przeciwnym razie gracze mogliby zostać zablokowani bez widocznego UI.
 
 ## Co jest gotowe i zweryfikowane
 

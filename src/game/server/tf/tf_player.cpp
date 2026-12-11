@@ -7725,24 +7725,30 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 
 		SetNextChangeTeamTime( gpGlobals->curtime + 2.0f );  // limit to one change every 2 secs
 
-		// Sixes: while the role system is enabled, clients without an assigned role slot
-		// may not pick teams - sixes_select_role is the only way in (design doc section 13.2).
-		// Spectators are the deliberate exception: they never occupy role slots and this
-		// doubles as the role lobby's escape hatch for players who choose not to play yet.
+		// Sixes: role assignment is the only route into either game team. Once a
+		// player owns a role slot, direct jointeam requests are also blocked so they
+		// cannot move teams behind the lobby's back. Spectating remains available;
+		// ChangeTeam releases the player's role slot through the normal server path.
 		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
 		{
 			bool bSpectateRequest = ( args.ArgC() >= 2 ) &&
-				( strcmp( args[ 1 ], "spectate" ) == 0 || strcmp( args[ 1 ], "spectatearena" ) == 0 );
+				( stricmp( args[ 1 ], "spectate" ) == 0 || stricmp( args[ 1 ], "spectatearena" ) == 0 );
 
 			if ( !bSpectateRequest )
 			{
 				int iSlotTeam = -1;
 				int iSlotRole = -1;
-				if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iSlotTeam, iSlotRole ) )
+				if ( TFGameRules()->SixesFindPlayerRoleSlot( this, iSlotTeam, iSlotRole ) )
 				{
-					Warning( "Blocked jointeam from %s: no Sixes role assigned.\n", GetPlayerName() );
-					return true;
+					Warning( "Blocked jointeam from %s: role changes must use the Sixes lobby.\n", GetPlayerName() );
+					ClientPrint( this, HUD_PRINTCENTER, "Use the Sixes role lobby to change your role." );
 				}
+				else
+				{
+					Warning( "Blocked jointeam from %s: select a role in the Sixes lobby first.\n", GetPlayerName() );
+					ClientPrint( this, HUD_PRINTCENTER, "Select a role in the Sixes lobby first." );
+				}
+				return true;
 			}
 		}
 
@@ -7810,8 +7816,9 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 
 		SetNextChangeClassTime( gpGlobals->curtime + 0.5 );  // limit to one change every 0.5 secs
 
-		// Sixes: while the role system is enabled, clients without an assigned role slot
-		// may not pick classes - sixes_select_role assigns the role's class atomically.
+		// Sixes: the role slot is authoritative for class selection. Reject both
+		// unassigned players and attempts to use a different class (including random
+		// and auto), which would otherwise bypass the role composition.
 		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
 		{
 			int iSlotTeam = -1;
@@ -7819,6 +7826,19 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 			if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iSlotTeam, iSlotRole ) )
 			{
 				Warning( "Blocked joinclass from %s: no Sixes role assigned.\n", GetPlayerName() );
+				ClientPrint( this, HUD_PRINTCENTER, "Select a role in the Sixes lobby first." );
+				return true;
+			}
+
+			int iRequiredClass = SixesRoles_ClassForRole( iSlotRole );
+			const char *pszRequiredClass = ( iRequiredClass >= TF_FIRST_NORMAL_CLASS && iRequiredClass < TF_LAST_NORMAL_CLASS && GetPlayerClassData( iRequiredClass ) )
+				? GetPlayerClassData( iRequiredClass )->m_szClassName
+				: NULL;
+
+			if ( !pszRequiredClass || args.ArgC() < 2 || stricmp( args[ 1 ], pszRequiredClass ) != 0 )
+			{
+				Warning( "Blocked joinclass from %s: role requires class '%s'.\n", GetPlayerName(), pszRequiredClass ? pszRequiredClass : "unknown" );
+				ClientPrint( this, HUD_PRINTCENTER, "Your Sixes role determines your class." );
 				return true;
 			}
 		}

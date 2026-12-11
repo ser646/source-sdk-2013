@@ -17774,40 +17774,51 @@ const char *CTFGameRules::GetSixesSlotMap( void ) const
 //          states (see docs/role-selection-design.md, section 13.1).
 //-----------------------------------------------------------------------------
 
+// Resolve a slot by server-assigned userid rather than edict index. Edict indices
+// are recycled, so an unobserved disconnect must never transfer a role to the
+// next player who receives the same client slot.
+static CBasePlayer *SixesFindPlayerByUserID( int nUserID )
+{
+	if ( nUserID < 0 )
+		return NULL;
+
+	for ( int iPlayer = 1; iPlayer <= gpGlobals->maxClients; iPlayer++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( iPlayer );
+		if ( pPlayer && !FNullEnt( pPlayer->edict() ) && pPlayer->IsConnected() && pPlayer->GetUserID() == nUserID )
+			return pPlayer;
+	}
+
+	return NULL;
+}
+
 int CTFGameRules::SixesGetRoleSlotOccupant( int iTeam, int iRole )
 {
 	if ( !IsValidTFTeam( iTeam ) || !SixesRoles_IsValidRole( iRole ) )
 		return SIXES_ROLE_SLOT_EMPTY;
 
-	int nPlayerEntIndex = m_aSixesRoleSlots[ iTeam ][ iRole ];
-	if ( nPlayerEntIndex == SIXES_ROLE_SLOT_EMPTY )
+	int nPlayerUserID = m_aSixesRoleSlots[ iTeam ][ iRole ];
+	if ( nPlayerUserID == SIXES_ROLE_SLOT_EMPTY )
 		return SIXES_ROLE_SLOT_EMPTY;
 
-	CBasePlayer *pPlayer = UTIL_PlayerByIndex( nPlayerEntIndex );
-	if ( !pPlayer || FNullEnt( pPlayer->edict() ) || !pPlayer->IsConnected() )
+	CBasePlayer *pPlayer = SixesFindPlayerByUserID( nPlayerUserID );
+	if ( !pPlayer || pPlayer->GetTeamNumber() != iTeam )
 	{
-		// Stale entry (disconnected, or entindex reused after reconnect): free it.
+		// The original player disconnected or moved teams. A recycled edict
+		// cannot inherit this slot because its userid will be different.
 		m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
 		return SIXES_ROLE_SLOT_EMPTY;
 	}
 
-	if ( pPlayer->GetTeamNumber() != iTeam )
-	{
-		// Player is no longer on the team this slot belongs to (forced change path);
-		// treat the slot as free rather than mis-attributing it.
-		m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
-		return SIXES_ROLE_SLOT_EMPTY;
-	}
-
-	return nPlayerEntIndex;
+	return nPlayerUserID;
 }
 
-void CTFGameRules::SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerEntIndex )
+void CTFGameRules::SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerUserID )
 {
 	if ( !IsValidTFTeam( iTeam ) || !SixesRoles_IsValidRole( iRole ) )
 		return;
 
-	m_aSixesRoleSlots[ iTeam ][ iRole ] = nPlayerEntIndex;
+	m_aSixesRoleSlots[ iTeam ][ iRole ] = nPlayerUserID;
 
 	SixesPublishSlotMap();
 }
@@ -17819,6 +17830,7 @@ void CTFGameRules::SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerEn
 //          explicit slot mutation and (once per think) from CTFGameRules::Think
 //          so lazily freed stale entries (disconnects) reach client UIs too.
 //-----------------------------------------------------------------------------
+
 static char s_szSixesPublishedMap[ SIXES_ROLE_COUNT * 2 + 1 ] = "";
 
 void CTFGameRules::SixesPublishSlotMap( void )
@@ -17848,12 +17860,15 @@ bool CTFGameRules::SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam,
 	if ( !pPlayer || !pPlayer->IsConnected() )
 		return false;
 
-	int nEntIndex = pPlayer->entindex();
+	int nPlayerUserID = pPlayer->GetUserID();
+	if ( nPlayerUserID < 0 )
+		return false;
+
 	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
 	{
 		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
 		{
-			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nEntIndex )
+			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nPlayerUserID )
 			{
 				iOutTeam = iTeam;
 				iOutRole = iRole;
@@ -17870,12 +17885,15 @@ void CTFGameRules::SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer )
 	if ( !pPlayer )
 		return;
 
-	int nEntIndex = pPlayer->entindex();
+	int nPlayerUserID = pPlayer->GetUserID();
+	if ( nPlayerUserID < 0 )
+		return;
+
 	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
 	{
 		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
 		{
-			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nEntIndex )
+			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nPlayerUserID )
 				m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
 		}
 	}

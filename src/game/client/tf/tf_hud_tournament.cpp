@@ -256,8 +256,9 @@ void CHudTournament::PreparePanel( void )
 
 	bool bSteamController = ::input->IsSteamControllerActive();
 	bool bShowReadyHintIcon = false;
+	bool bSixesPregameReadyMode = TFGameRules()->GetSixesEnabled() && TFGameRules()->UsePlayerReadyStatusMode() && TFGameRules()->State_Get() == GR_STATE_PREGAME;
 
-	if ( TFGameRules()->IsInPreMatch() )
+	if ( TFGameRules()->IsInPreMatch() || bSixesPregameReadyMode )
 	{
 		bool bCountdownVisible = false;
 		bool bAutoReady = false;
@@ -565,12 +566,13 @@ void CHudTournament::OnTick( void )
 	{
 		if ( TFGameRules()->IsInTournamentMode() )
 		{
-			if ( TFGameRules()->IsInWaitingForPlayers() && TFGameRules()->State_Get() != GR_STATE_GAME_OVER )
+			bool bSixesPregameReadyMode = TFGameRules()->GetSixesEnabled() && TFGameRules()->UsePlayerReadyStatusMode() && TFGameRules()->State_Get() == GR_STATE_PREGAME;
+			if ( ( TFGameRules()->IsInWaitingForPlayers() || bSixesPregameReadyMode ) && TFGameRules()->State_Get() != GR_STATE_GAME_OVER )
 			{
 				m_bShouldBeVisible = true;
 				PreparePanel();
 
-				if ( !TFGameRules()->IsInArenaMode() )
+				if ( !TFGameRules()->IsInArenaMode() && !bSixesPregameReadyMode )
 				{
 					if ( !pLocalPlayer->IsAlive() )
 					{

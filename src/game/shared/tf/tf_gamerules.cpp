@@ -14241,7 +14241,8 @@ bool CTFGameRules::BHavePlayers( void )
 						continue;
 
 					bFoundRolePlayer = true;
-					if ( pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
+					if ( pRolePlayer->IsBot() ||
+						pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
 						bFullRoleRoster = false;
 					break;
 				}

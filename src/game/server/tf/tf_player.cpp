@@ -6312,12 +6312,12 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		return false;
 	}
 
-	// Team assignment is overridden by MvM and GC-managed live matches. Sixes
-	// role selection is currently a local CP/CTF LAN flow; reject unsupported
+	// Team assignment is overridden by MvM, Arena and GC-managed matches.
+	// Sixes role selection is currently a local CP/CTF LAN flow; reject these
 	// modes before ChangeTeam can move the player and release an existing slot.
-	if ( TFGameRules()->IsMannVsMachineMode() || GTFGCClientSystem()->GetLiveMatch() )
+	if ( TFGameRules()->IsMannVsMachineMode() || TFGameRules()->IsInArenaMode() || GTFGCClientSystem()->GetMatch() )
 	{
-		Warning( "CTFPlayer::%s - Sixes role selection is not supported in MvM or GC-managed matches.\n", __FUNCTION__ );
+		Warning( "CTFPlayer::%s - Sixes role selection is not supported in MvM, Arena or GC-managed matches.\n", __FUNCTION__ );
 		ClientPrint( this, HUD_PRINTCENTER, "Sixes role selection is unavailable in this game mode." );
 		return false;
 	}

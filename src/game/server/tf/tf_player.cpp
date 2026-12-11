@@ -6320,16 +6320,22 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		}
 	}
 
-	int nEntIndex = entindex();
+	int nUserID = GetUserID();
+	if ( nUserID < 0 )
+	{
+		Warning( "CTFPlayer::%s - could not resolve server userid; role not assigned.\n", __FUNCTION__ );
+		return false;
+	}
 
-	// Commit the new occupancy...
-	TFGameRules()->SixesSetRoleSlotOccupant( iTargetTeam, iRole, nEntIndex );
+	// Commit the new occupancy using a connection-specific identity. Edict
+	// indices can be recycled after disconnect and must not transfer a role.
+	TFGameRules()->SixesSetRoleSlotOccupant( iTargetTeam, iRole, nUserID );
 
 	// ...then drop the slot we replaced. Only clears our own exact entry; a no-op
 	// when ChangeTeam's release hook already freed it (cross-team moves).
 	if ( bHeldSlot && ! ( iOldTeam == iTargetTeam && iOldRole == iRole ) )
 	{
-		if ( TFGameRules()->SixesGetRoleSlotOccupant( iOldTeam, iOldRole ) == nEntIndex )
+		if ( TFGameRules()->SixesGetRoleSlotOccupant( iOldTeam, iOldRole ) == nUserID )
 			TFGameRules()->SixesSetRoleSlotOccupant( iOldTeam, iOldRole, SIXES_ROLE_SLOT_EMPTY );
 	}
 
@@ -6431,13 +6437,19 @@ static void SixesSelftestRun( CBasePlayer *pTarget, const char *pSub, const char
 
 			for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
 			{
-				int nOccupant = TFGameRules()->SixesGetRoleSlotOccupant( iTeam, iRole );
+				int nOccupantUserID = TFGameRules()->SixesGetRoleSlotOccupant( iTeam, iRole );
 				char szName[ 64 ] = "-";
-				if ( nOccupant != SIXES_ROLE_SLOT_EMPTY )
+				if ( nOccupantUserID != SIXES_ROLE_SLOT_EMPTY )
 				{
-					CBasePlayer *pOccupant = UTIL_PlayerByIndex( nOccupant );
-					if ( pOccupant )
-						_snprintf( szName, sizeof( szName ), "%s", pOccupant->GetPlayerName() );
+					for ( int iPlayer = 1; iPlayer <= gpGlobals->maxClients; iPlayer++ )
+					{
+						CBasePlayer *pOccupant = UTIL_PlayerByIndex( iPlayer );
+						if ( pOccupant && pOccupant->IsConnected() && pOccupant->GetUserID() == nOccupantUserID )
+						{
+							_snprintf( szName, sizeof( szName ), "%s", pOccupant->GetPlayerName() );
+							break;
+						}
+					}
 				}
 				nOff += _snprintf( szBuf + nOff, sizeof( szBuf ) - nOff - 1, " %s=%s", g_aSixesRoles[ iRole ].m_pszId, szName );
 			}

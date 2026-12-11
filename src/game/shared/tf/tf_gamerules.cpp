@@ -14188,7 +14188,15 @@ bool CTFGameRules::BHavePlayers( void )
 			return false;
 		}
 
-		return ( m_flRestartRoundTime <= gpGlobals->curtime );
+		if ( m_flRestartRoundTime <= gpGlobals->curtime )
+		{
+			// Release the ready countdown timer before the normal waiting-for-
+			// players machinery runs after the PREGAME -> STARTGAME transition.
+			m_flRestartRoundTime.Set( -1.f );
+			return true;
+		}
+
+		return false;
 	}
 
 	if ( IsInArenaMode() )

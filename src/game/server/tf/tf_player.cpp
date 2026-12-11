@@ -7403,6 +7403,29 @@ void CTFPlayer::HandleCommand_JoinClass( const char *pClassName, bool bAllowSpaw
 		iClass = iClasses[ random->RandomInt( 0, iChoices - 1 ) ];
 	}
 
+	// Sixes: enforce the role/class contract at the shared server-side class
+	// handler too, not only in the client-command dispatcher. Other server
+	// systems can call HandleCommand_JoinClass() directly, bypassing joinclass.
+	if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+	{
+		int iRoleTeam = -1;
+		int iRole = -1;
+		if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iRoleTeam, iRole ) )
+		{
+			ClientPrint( this, HUD_PRINTCENTER, "Choose a Sixes role before selecting a class." );
+			return;
+		}
+
+		int iRequiredClass = SixesRoles_ClassForRole( iRole );
+		if ( iClass != iRequiredClass )
+		{
+			Warning( "Blocked internal class change for %s: Sixes role '%s' requires class %d, requested %d.\\n",
+				GetPlayerName(), SixesRoles_DisplayName( iRole ), iRequiredClass, iClass );
+			ClientPrint( this, HUD_PRINTCENTER, "Your Sixes role determines your class." );
+			return;
+		}
+	}
+
 	if ( TFGameRules() && TFGameRules()->State_Get() == GR_STATE_RND_RUNNING )
 	{
 		// Bit field of classes played during the game

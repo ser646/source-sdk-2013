@@ -6332,13 +6332,24 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 
 	int iOldTeam = -1;
 	int iOldRole = -1;
-	int iOriginalTeam = GetTeamNumber();
 	bool bHeldSlot = TFGameRules()->SixesFindPlayerRoleSlot( this, iOldTeam, iOldRole );
 
 	if ( bHeldSlot && iOldRole == iRole )
 	{
 		// Idempotent re-request of the role we already hold.
 		return true;
+	}
+
+	// Match the tournament ready system's final five-second lockout. A role
+	// change before that point resets readiness; during the final countdown it
+	// must not invalidate a match that is already about to start.
+	if ( TFGameRules()->UsePlayerReadyStatusMode() &&
+		( TFGameRules()->State_Get() == GR_STATE_PREGAME || TFGameRules()->State_Get() == GR_STATE_BETWEEN_RNDS ) &&
+		TFGameRules()->GetRoundRestartTime() > 0.f &&
+		TFGameRules()->GetRoundRestartTime() <= gpGlobals->curtime + 5.0f )
+	{
+		ClientPrint( this, HUD_PRINTCENTER, "Role changes are locked during the final ready countdown." );
+		return false;
 	}
 
 	// Resolve the normal team preference first, then verify the requested role
@@ -6411,15 +6422,12 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		gameeventmanager->FireEvent( pEvent );
 	}
 
-	// Changing a role changes team composition and/or class. In tournament
-	// ready mode, invalidate both affected team-ready flags and clear this
-	// player's ready state so a stale ready-up cannot start the round.
-	if ( TFGameRules()->UsePlayerReadyStatusMode() && TFGameRules()->State_Get() == GR_STATE_BETWEEN_RNDS )
+	// A roster or class change invalidates every ready flag. Require both teams
+	// to ready up again, whether this is the initial pregame or a later round.
+	if ( TFGameRules()->UsePlayerReadyStatusMode() &&
+		( TFGameRules()->State_Get() == GR_STATE_PREGAME || TFGameRules()->State_Get() == GR_STATE_BETWEEN_RNDS ) )
 	{
-		TFGameRules()->PlayerReadyStatus_UpdatePlayerState( this, false );
-		TFGameRules()->SetTeamReadyState( false, iTargetTeam );
-		if ( iOriginalTeam >= FIRST_GAME_TEAM && iOriginalTeam != iTargetTeam )
-			TFGameRules()->SetTeamReadyState( false, iOriginalTeam );
+		TFGameRules()->PlayerReadyStatus_ResetState();
 	}
 
 	if ( !IsAlive() && GetTeamNumber() >= FIRST_GAME_TEAM )

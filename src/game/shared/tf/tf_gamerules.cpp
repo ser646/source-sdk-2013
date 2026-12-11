@@ -3073,7 +3073,8 @@ void CTFGameRules::PlayerReadyStatus_UpdatePlayerState( CTFPlayer *pTFPlayer, bo
 	if ( pTFPlayer->GetTeamNumber() < FIRST_GAME_TEAM )
 		return;
 
-	if ( State_Get() != GR_STATE_BETWEEN_RNDS )
+	bool bSixesPregame = GetSixesEnabled() && State_Get() == GR_STATE_PREGAME;
+	if ( State_Get() != GR_STATE_BETWEEN_RNDS && !bSixesPregame )
 		return;
 
 	// Don't allow toggling state in the final countdown
@@ -3096,6 +3097,13 @@ void CTFGameRules::PlayerReadyStatus_UpdatePlayerState( CTFPlayer *pTFPlayer, bo
 
 	if ( !bState )
 	{
+		// In Sixes PREGAME, any unready request cancels the initial start countdown.
+		if ( bSixesPregame )
+		{
+			m_flRestartRoundTime.Set( -1.f );
+			m_bAwaitingReadyRestart = true;
+		}
+
 		// Slam team status to Not Ready for any player that sets Not Ready
 		m_bTeamReady.Set( pTFPlayer->GetTeamNumber(), false );
 
@@ -14145,6 +14153,41 @@ bool CTFGameRules::BHavePlayers( void )
 	{
 		// When we have a match, we start reporting we're active as soon as the first person loads, and never stop.
 		return pInfo->m_bFirstPersonActive;
+	}
+
+	// Sixes initial start gate: the base PREGAME state normally starts as soon
+	// as BHavePlayers() is true. In Sixes ready mode, require all twelve role
+	// slots and both teams ready, then run the configured final countdown.
+	if ( GetSixesEnabled() && UsePlayerReadyStatusMode() && State_Get() == GR_STATE_PREGAME )
+	{
+		bool bFullRoleRoster = true;
+		for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE && bFullRoleRoster; ++iTeam )
+		{
+			for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; ++iRole )
+			{
+				if ( SixesGetRoleSlotOccupant( iTeam, iRole ) == SIXES_ROLE_SLOT_EMPTY )
+				{
+					bFullRoleRoster = false;
+					break;
+				}
+			}
+		}
+
+		if ( !bFullRoleRoster || !IsTeamReady( TF_TEAM_RED ) || !IsTeamReady( TF_TEAM_BLUE ) )
+		{
+			m_flRestartRoundTime.Set( -1.f );
+			m_bAwaitingReadyRestart = true;
+			return false;
+		}
+
+		if ( m_flRestartRoundTime < 0.f )
+		{
+			m_flRestartRoundTime.Set( gpGlobals->curtime + mp_tournament_readymode_countdown.GetFloat() );
+			m_bAwaitingReadyRestart = false;
+			return false;
+		}
+
+		return ( m_flRestartRoundTime <= gpGlobals->curtime );
 	}
 
 	if ( IsInArenaMode() )

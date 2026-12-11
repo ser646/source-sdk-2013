@@ -8362,21 +8362,21 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 			}
 			else
 			{
-			const IMatchGroupDescription *pMatchDesc = GetMatchGroupDescription( TFGameRules()->GetCurrentMatchGroup() );
-			if ( !pMatchDesc || pMatchDesc->BAllowTeamChange() )
-			{
-				bool bPreventCustomGameModeChange = ( IsCustomGameMode() && ( GetTeamNumber() >= FIRST_GAME_TEAM ) );
-				if ( !IsCoaching() && !bPreventCustomGameModeChange )
+				const IMatchGroupDescription *pMatchDesc = GetMatchGroupDescription( TFGameRules()->GetCurrentMatchGroup() );
+				if ( !pMatchDesc || pMatchDesc->BAllowTeamChange() )
 				{
-					int iTeam = GetAutoTeam();
-					ChangeTeam( iTeam, true, false );
-
-					if ( iTeam > LAST_SHARED_TEAM )
+					bool bPreventCustomGameModeChange = ( IsCustomGameMode() && ( GetTeamNumber() >= FIRST_GAME_TEAM ) );
+					if ( !IsCoaching() && !bPreventCustomGameModeChange )
 					{
-						ShowViewPortPanel( ( iTeam == TF_TEAM_RED ) ? PANEL_CLASS_RED : PANEL_CLASS_BLUE );
+						int iTeam = GetAutoTeam();
+						ChangeTeam( iTeam, true, false );
+
+						if ( iTeam > LAST_SHARED_TEAM )
+						{
+							ShowViewPortPanel( ( iTeam == TF_TEAM_RED ) ? PANEL_CLASS_RED : PANEL_CLASS_BLUE );
+						}
 					}
 				}
-			}
 			}
 		}
 
@@ -8447,8 +8447,10 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 		// Everyone else keeps the vanilla path untouched (safety: a server running
 		// this mod without sixes_lobby behaves exactly like before).
 
-		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() && TFGameRules()->GetSixesLobbyMode() )
+		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
 		{
+			// Role enforcement is active whenever Sixes is enabled, so the role
+			// lobby must remain the only client-facing team/class entry point.
 			ShowViewPortPanel( PANEL_SIXES_LOBBY );
 			return true;
 		}

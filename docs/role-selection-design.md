@@ -71,7 +71,7 @@ Rola ≠ klasa. Sześć stabilnych identyfikatorów, każda rola ma dokładnie *
 | ID roli | Nazwa (PL/EN) | Klasa TF2 | Slotów/drużynę |
 |---|---|---|---:|
 | `flank_scout` | Flank Scout / Flank Scout | `TF_CLASS_SCOUT` | 1 |
-| `combo_scout` | Combo Scout / Combo Scout | `TF_CLASS_SCOUT` | 1 |
+| `pocket_scout` | Pocket Scout / Pocket Scout | `TF_CLASS_SCOUT` | 1 |
 | `pocket_soldier` | Pocket Soldier / Pocket Soldier | `TF_CLASS_SOLDIER` | 1 |
 | `roamer` | Roamer / Roamer | `TF_CLASS_SOLDIER` | 1 |
 | `demoman` | Demoman / Demoman | `TF_CLASS_DEMOMAN` | 1 |
@@ -407,3 +407,6 @@ Decyzja (realizuje prośbę użytkownika, uwaga #1): **tak, osobny CVar.**
 - `sixes_enabled` (nowy, domyślnie `"0"`, `FCVAR_REPLICATED|FCVAR_NOTIFY`) = przełącznik całego systemu ról/lobby (Patch #3+: obsadzenie slotów, blokada klasycznych komend w fazie bezslotowej, później lobby/eventy).
 - Uzasadnienie: limit graczy jest niezależny od aktywacji systemu ról (można wymusić „6 na drużynę” bez systemu ról i odwrotnie); zerowe ryzyko regresji Patch #1 dla istniejących konfiguracji; łatwy rollback przez jeden cvar.
 - Konsekwencje dla cfg: `sixes_*.cfg` NIE ustawiają `sixes_enabled 1` w Patch #3 (bez UI nieaktywny system paraliżowałby tryb); aktywacja w cfg przyjdzie razem z panelem w patchu #4/#5.
+
+
+Role naming update: the second Scout slot is displayed as **Pocket Scout** and uses `pocket_scout`. The former `combo_scout` command ID remains accepted as a compatibility alias.

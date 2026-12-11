@@ -6034,6 +6034,54 @@ static int SixesResolveJoinTeam( int iWantedTeam )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Resolve a Sixes role request to a team that has both player capacity
+//          and the requested role available. The lobby exposes a role while
+//          either team's slot is open, so auto-assignment must check the same
+//          condition and try the other team before refusing the request.
+//-----------------------------------------------------------------------------
+static bool SixesTeamCanAcceptRole( CTFPlayer *pPlayer, int iTeam, int iRole )
+{
+	if ( !pPlayer || ( iTeam != TF_TEAM_RED && iTeam != TF_TEAM_BLUE ) )
+		return false;
+
+	if ( !TFGameRules() || TFGameRules()->SixesGetRoleSlotOccupant( iTeam, iRole ) != SIXES_ROLE_SLOT_EMPTY )
+		return false;
+
+	// Remaining on the player's current team does not consume another player
+	// slot, even when that team is already at its configured cap.
+	if ( pPlayer->GetTeamNumber() == iTeam )
+		return true;
+
+	int nMaxPlayers = TFGameRules()->GetSixesMaxPerTeam();
+	if ( nMaxPlayers <= 0 )
+		return true;
+
+	CTFTeam *pTeam = TFTeamMgr()->GetTeam( iTeam );
+	return pTeam && pTeam->GetNumPlayers() < nMaxPlayers;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Prefer the normal auto-team result, but fall back to the other team
+//          when that team's requested role is occupied and the other team can
+//          accept both the player and role. Returns TEAM_SPECTATOR when neither
+//          team can accept the requested role.
+//-----------------------------------------------------------------------------
+static int SixesResolveRoleTeam( CTFPlayer *pPlayer, int iRole, int iPreferredTeam )
+{
+	if ( iPreferredTeam != TF_TEAM_RED && iPreferredTeam != TF_TEAM_BLUE )
+		return TEAM_SPECTATOR;
+
+	if ( SixesTeamCanAcceptRole( pPlayer, iPreferredTeam, iRole ) )
+		return iPreferredTeam;
+
+	int iOtherTeam = ( iPreferredTeam == TF_TEAM_RED ) ? TF_TEAM_BLUE : TF_TEAM_RED;
+	if ( SixesTeamCanAcceptRole( pPlayer, iOtherTeam, iRole ) )
+		return iOtherTeam;
+
+	return TEAM_SPECTATOR;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 int CTFPlayer::GetAutoTeam( int nPreferedTeam /*= TF_TEAM_AUTOASSIGN*/ )
@@ -6292,17 +6340,17 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		return true;
 	}
 
-	// Resolve target team: keep our current game team when possible, otherwise
-	// auto-assign - GetAutoTeam() is funnelled through SixesResolveJoinTeam and
-	// therefore already respects sixes_max_per_team. Refuse when no team is open.
-	int iTargetTeam = GetTeamNumber();
-	if ( iTargetTeam < FIRST_GAME_TEAM )
-		iTargetTeam = GetAutoTeam();
+	// Resolve the normal team preference first, then verify the requested role
+	// is available there. If not, try the other team as the lobby promises.
+	int iPreferredTeam = GetTeamNumber();
+	if ( iPreferredTeam < FIRST_GAME_TEAM )
+		iPreferredTeam = GetAutoTeam();
 
+	int iTargetTeam = SixesResolveRoleTeam( this, iRole, iPreferredTeam );
 	if ( iTargetTeam < FIRST_GAME_TEAM )
 	{
-		Warning( "CTFPlayer::%s - cannot take role: no team has an open slot (sixes_max_per_team).\n", __FUNCTION__ );
-		ClientPrint( this, HUD_PRINTCENTER, "Both teams are full right now - try again in a moment." );
+		Warning( "CTFPlayer::%s - cannot take role: neither team has both player capacity and an open role slot.\n", __FUNCTION__ );
+		ClientPrint( this, HUD_PRINTCENTER, "That role is full on both teams, or both teams are full." );
 		return false;
 	}
 

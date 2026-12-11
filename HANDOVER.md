@@ -10,8 +10,8 @@ Ten commit = Patch #4 (Role Lobby) jako **WIP — weryfikacja renderowania otwar
   (`game/mod_tf/cfg/sixes_*.cfg` — trackowane w gicie), whitelist.
 - **Patch #4 — logika serwera** (zweryfikowane na żywo przez console.log):
   handler `team_ui_setup` w `src/game/server/tf/tf_player.cpp` odbiera
-  `sixes_enabled=1 sixes_lobby=1`, żąda `PANEL_SIXES_LOBBY` i pomija vanilla ścieżkę.
-  Serwer bez `sixes_lobby` zachowuje zwykłe menu drużyn (nietknięty).
+  `sixes_enabled=1`, żąda `PANEL_SIXES_LOBBY` i pomija vanilla ścieżkę.
+  Gdy `sixes_enabled=0`, vanilla menu drużyn pozostaje bez zmian.
 - **Patch #4 — panel kliencki** (`src/game/client/tf/vgui/tf_sixeslobby.cpp/.h`,
   `src/game/shared/tf/sixes_roles.h`, wpis w `viewport_panel_names.h` +
   `tf_viewport.cpp`): budowa kontrolek, paleta, auto-centrowanie, obsługa kliknięć

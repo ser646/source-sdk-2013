@@ -335,7 +335,9 @@ Patch #21:
 - odmawia startu Sixes w PREGAME, gdy tournament ready mode jest wyłączony;
 - loguje przyczynę tylko raz, aż ready mode zostanie przywrócony;
 - nie pozwala GC-managed match shortcut ominąć bramki, gdy `sixes_enabled` jest
-  aktywne.
+  aktywne;
+- kompiluje walidację slotów i bramkę startu wyłącznie w `GAME_DLL`, ponieważ
+  tablica slotów jest stanem serwerowym, niedostępnym w client DLL.
 
 Konfiguracja Sixes już włącza `mp_tournament 1` i `mp_tournament_readymode 1`.
 To zabezpieczenie chroni przed przypadkową zmianą tych ustawień w trakcie

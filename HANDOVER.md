@@ -5,6 +5,8 @@ Ten commit = Patch #4 (Role Lobby) jako **WIP — weryfikacja renderowania otwar
 
 Uwaga konfiguracyjna: `sixes_base.cfg` włącza wbudowany turniejowy ready-up, a `sixes_6v6.cfg` wymaga sześciu gotowych graczy na każdej drużynie. `sixes_6v6.cfg` nadal celowo nie włącza `sixes_enabled 1`: egzekwowanie ról pozostaje wyłączone w domyślnym cfg, dopóki lobby nie przejdzie testu renderowania na żywo — w przeciwnym razie gracze mogliby zostać zablokowani bez widocznego UI.
 
+Patch #13 dodaje bramkę pierwszego startu: gdy `sixes_enabled` i ready mode są aktywne, `CTFGameRules::BHavePlayers()` wymaga wszystkich 12 slotów ról, ready obu drużyn i odliczania. HUD oraz `tournament_player_readystate` obsługują wtedy również `GR_STATE_PREGAME`. To jest jeszcze nieprzetestowane lokalnie; nie włączaj `sixes_enabled` w cfg przed potwierdzeniem renderowania lobby i pełnym buildem.
+
 ## Co jest gotowe i zweryfikowane
 
 - **Patch #1/#2/#3** (commitowane wcześniej): egzekwowanie lineupu 6v6 serwerowo

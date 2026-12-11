@@ -14193,6 +14193,28 @@ bool CTFGameRules::BHavePlayers( void )
 
 				if ( !bFullRoleRoster )
 					break;
+
+				// The slot is authoritative for the role, but the desired class is
+				// separately stored on the player. Verify both agree before starting
+				// so a stale or externally changed class can never enter the match.
+				bool bFoundRolePlayer = false;
+				for ( int iPlayer = 0; iPlayer < pTeam->GetNumPlayers(); ++iPlayer )
+				{
+					CTFPlayer *pRolePlayer = pTeam->GetPlayer( iPlayer );
+					if ( !pRolePlayer || pRolePlayer->GetUserID() != nRoleOccupants[ iRole ] )
+						continue;
+
+					bFoundRolePlayer = true;
+					if ( pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
+						bFullRoleRoster = false;
+					break;
+				}
+
+				if ( !bFoundRolePlayer || !bFullRoleRoster )
+				{
+					bFullRoleRoster = false;
+					break;
+				}
 			}
 		}
 

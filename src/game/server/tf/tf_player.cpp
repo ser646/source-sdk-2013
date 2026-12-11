@@ -6332,6 +6332,7 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 
 	int iOldTeam = -1;
 	int iOldRole = -1;
+	int iOriginalTeam = GetTeamNumber();
 	bool bHeldSlot = TFGameRules()->SixesFindPlayerRoleSlot( this, iOldTeam, iOldRole );
 
 	if ( bHeldSlot && iOldRole == iRole )
@@ -6408,6 +6409,17 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		pEvent->SetInt( "userid", GetUserID() );
 		pEvent->SetInt( "class", SixesRoles_ClassForRole( iRole ) );
 		gameeventmanager->FireEvent( pEvent );
+	}
+
+	// Changing a role changes team composition and/or class. In tournament
+	// ready mode, invalidate both affected team-ready flags and clear this
+	// player's ready state so a stale ready-up cannot start the round.
+	if ( TFGameRules()->UsePlayerReadyStatusMode() && TFGameRules()->State_Get() == GR_STATE_BETWEEN_RNDS )
+	{
+		TFGameRules()->PlayerReadyStatus_UpdatePlayerState( this, false );
+		TFGameRules()->SetTeamReadyState( false, iTargetTeam );
+		if ( iOriginalTeam >= FIRST_GAME_TEAM && iOriginalTeam != iTargetTeam )
+			TFGameRules()->SetTeamReadyState( false, iOriginalTeam );
 	}
 
 	if ( !IsAlive() && GetTeamNumber() >= FIRST_GAME_TEAM )

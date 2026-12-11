@@ -294,8 +294,9 @@ void CTFSixesLobbyPanel::ShowPanel( bool bShow )
 
 //-----------------------------------------------------------------------------
 // Purpose: Command sink for the hand-built buttons. Role picks go straight to
-//          the server (success closes the panel via Update(); a refusal keeps
-//          it open and shows a centre-screen message from SixesTrySelectRole).
+//          the server. In the initial join flow, success closes the panel once
+//          the player reaches RED/BLU; an already-assigned player keeps it open
+//          to make another role change. Refusals leave it open and show feedback.
 //          Esc/cancel simply dismisses the lobby - the player stays spectator.
 //-----------------------------------------------------------------------------
 void CTFSixesLobbyPanel::OnCommand( const char *command )

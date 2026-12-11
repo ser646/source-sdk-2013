@@ -3377,7 +3377,7 @@ CTFGameRules::CTFGameRules()
 
 #ifdef GAME_DLL
 	// Sixes role slot table starts empty on every map load (the gamerules entity is
-	// re-created per level, which also invalidates any stale entindexes from a prior map).
+	// re-created per level, which also invalidates stale userids from a prior map).
 	for ( int iSixesTeam = 0; iSixesTeam < ARRAYSIZE( m_aSixesRoleSlots ); iSixesTeam++ )
 	{
 		for ( int iSixesRole = 0; iSixesRole < SIXES_ROLE_COUNT; iSixesRole++ )
@@ -17868,7 +17868,7 @@ bool CTFGameRules::SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam,
 	{
 		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
 		{
-			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nPlayerUserID )
+			if ( SixesGetRoleSlotOccupant( iTeam, iRole ) == nPlayerUserID )
 			{
 				iOutTeam = iTeam;
 				iOutRole = iRole;

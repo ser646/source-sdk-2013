@@ -314,8 +314,8 @@ jednak graczowi próbować opuścić skład w trakcie aktywnej rundy, a automaty
 balansowanie mogło przenosić graczy niezależnie od ich ról.
 
 Patch #18:
-- odrzuca dobrowolną zmianę drużyny lub przejście na spectatora przez gracza
-  Sixes podczas aktywnej rundy;
+- odrzuca każdą zmianę drużyny podczas aktywnej rundy, również próbę dołączenia
+  z spectatora/unassigned do składu po disconnect;
 - nadal dopuszcza zmianę drużyny w PREGAME i BETWEEN_RNDS, gdzie gracz musi
   ponownie wybrać rolę;
 - wyłącza automatyczne balansowanie drużyn w Sixes, ponieważ sloty ról są

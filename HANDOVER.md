@@ -7,6 +7,30 @@ Uwaga konfiguracyjna: `sixes_base.cfg` włącza wbudowany turniejowy ready-up, a
 
 Patch #13 dodaje bramkę pierwszego startu: gdy `sixes_enabled` i ready mode są aktywne, `CTFGameRules::BHavePlayers()` wymaga wszystkich 12 slotów ról, ready obu drużyn i odliczania. HUD oraz `tournament_player_readystate` obsługują wtedy również `GR_STATE_PREGAME`. Patch #14 dodatkowo sprawdza, czy każdy właściciel slotu nadal należy do właściwej drużyny i ma klasę wynikającą z roli. Zmiany pozostają nieprzetestowane lokalnie; nie włączaj `sixes_enabled` w cfg przed potwierdzeniem renderowania lobby i pełnym buildem.
 
+## Aktualizacja postępu — audyt 2026-12-11
+
+Nowsze zmiany są prowadzone jako zależne PR-y Draft, nie jako gotowe/zweryfikowane
+funkcje. Aktualny łańcuch po wcześniejszych PR #9/#10:
+
+- PR #11 / Patch #15: ponowny wybór już posiadanej roli naprawia rozjazd klasy.
+- PR #12 / Patch #16: egzekwowanie klasy również w serwerowym
+  `HandleCommand_JoinClass()`, w tym ponowna walidacja po override pojedynków.
+- PR #13 / Patch #17: kompletny skład i zgodność rola/klasa są wymagane również
+  przy ready-up między rundami; disconnect anuluje stare odliczanie.
+- PR #14 / Patch #18: dołączanie do RED/BLU odbywa się wyłącznie przez wybór roli,
+  zmiany drużyny w aktywnej rundzie są blokowane, a autobalans wyłączony w Sixes.
+- PR #16 / Patch #20: druga rola Scouta ma kanoniczną nazwę **Pocket Scout**
+  i identyfikator `pocket_scout`; stare `combo_scout` pozostaje aliasem.
+
+PR #15 został zamknięty jako nieaktualna gałąź po aktualizacji PR #14; jego zmiany
+zostały przeniesione na aktualną bazę do PR #16.
+
+**Ważne:** żaden z tych PR-ów nie ma jeszcze potwierdzonego lokalnego builda ani
+testu live. GitHub Actions nie zwrócił workflow dla commitów. Problem widoczności
+Role Lobby opisany poniżej pozostaje otwarty i blokuje włączenie
+`sixes_enabled 1` w domyślnej konfiguracji. Nie należy traktować samych logów
+VGUI o Paint/Visible jako potwierdzenia, że panel faktycznie renderuje piksele.
+
 ## Co jest gotowe i zweryfikowane
 
 - **Patch #1/#2/#3** (commitowane wcześniej): egzekwowanie lineupu 6v6 serwerowo

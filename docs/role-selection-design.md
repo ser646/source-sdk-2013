@@ -314,10 +314,12 @@ jednak graczowi próbować opuścić skład w trakcie aktywnej rundy, a automaty
 balansowanie mogło przenosić graczy niezależnie od ich ról.
 
 Patch #18:
+- wymaga wejścia do RED/BLU przez `sixes_select_role`, aby nie dało się zająć
+  miejsca w drużynie bez rezerwacji roli;
 - odrzuca każdą zmianę drużyny podczas aktywnej rundy, również próbę dołączenia
   z spectatora/unassigned do składu po disconnect;
-- nadal dopuszcza zmianę drużyny w PREGAME i BETWEEN_RNDS, gdzie gracz musi
-  ponownie wybrać rolę;
+- dopuszcza zmianę strony w PREGAME i BETWEEN_RNDS wyłącznie przez ponowny wybór
+  roli, który atomowo przenosi gracza i rezerwuje właściwy slot;
 - wyłącza automatyczne balansowanie drużyn w Sixes, ponieważ sloty ról są
   przypisane do konkretnej strony.
 

@@ -14164,13 +14164,35 @@ bool CTFGameRules::BHavePlayers( void )
 		bool bFullRoleRoster = true;
 		for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE && bFullRoleRoster; ++iTeam )
 		{
+			CTFTeam *pTeam = GetGlobalTFTeam( iTeam );
+			if ( !pTeam || pTeam->GetNumPlayers() != SIXES_ROLE_COUNT )
+			{
+				bFullRoleRoster = false;
+				break;
+			}
+
+			int nRoleOccupants[ SIXES_ROLE_COUNT ];
 			for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; ++iRole )
 			{
-				if ( SixesGetRoleSlotOccupant( iTeam, iRole ) == SIXES_ROLE_SLOT_EMPTY )
+				nRoleOccupants[ iRole ] = SixesGetRoleSlotOccupant( iTeam, iRole );
+				if ( nRoleOccupants[ iRole ] == SIXES_ROLE_SLOT_EMPTY )
 				{
 					bFullRoleRoster = false;
 					break;
 				}
+
+				// Every role slot must belong to a different connected player.
+				for ( int iPreviousRole = 0; iPreviousRole < iRole; ++iPreviousRole )
+				{
+					if ( nRoleOccupants[ iPreviousRole ] == nRoleOccupants[ iRole ] )
+					{
+						bFullRoleRoster = false;
+						break;
+					}
+				}
+
+				if ( !bFullRoleRoster )
+					break;
 			}
 		}
 

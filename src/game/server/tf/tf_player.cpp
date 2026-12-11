@@ -6377,7 +6377,7 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 			if ( !IsAlive() && GetTeamNumber() >= FIRST_GAME_TEAM )
 				ForceRespawn();
 
-			Warning( "CTFPlayer::%s - repaired class for existing Sixes role '%d' on %s.\\n", __FUNCTION__, iRole, GetPlayerName() );
+			Warning( "CTFPlayer::%s - repaired class for existing Sixes role '%d' on %s.\n", __FUNCTION__, iRole, GetPlayerName() );
 		}
 
 		return true;

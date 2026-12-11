@@ -16,7 +16,8 @@ enum SixesRole
 	SIXES_ROLE_INVALID = -1,
 
 	SIXES_ROLE_FLANK_SCOUT = 0,		// Scout - fast flank pressure
-	SIXES_ROLE_COMBO_SCOUT,			// Scout - secondary burst / pickoff
+	SIXES_ROLE_POCKET_SCOUT,		// Scout - pocket / secondary burst
+	SIXES_ROLE_COMBO_SCOUT = SIXES_ROLE_POCKET_SCOUT, // Legacy enum alias
 	SIXES_ROLE_POCKET_SOLDIER,		// Soldier - bodyguards the medic, anchors teamfights
 	SIXES_ROLE_ROAMER,				// Soldier - roams, punishes overextensions
 	SIXES_ROLE_DEMOMAN,
@@ -39,7 +40,7 @@ enum { SIXES_ROLE_SLOT_EMPTY = -1 };
 static const SixesRoleDef g_aSixesRoles[ SIXES_ROLE_COUNT ] =
 {
 	{ "flank_scout",    "Flank Scout",    TF_CLASS_SCOUT },
-	{ "combo_scout",    "Combo Scout",    TF_CLASS_SCOUT },
+	{ "pocket_scout",   "Pocket Scout",   TF_CLASS_SCOUT },
 	{ "pocket_soldier", "Pocket Soldier", TF_CLASS_SOLDIER },
 	{ "roamer",         "Roamer",         TF_CLASS_SOLDIER },
 	{ "demoman",        "Demoman",        TF_CLASS_DEMOMAN },
@@ -55,6 +56,10 @@ inline int SixesRoles_FindRoleById( const char *pRoleId )
 {
 	if ( !pRoleId || !*pRoleId )
 		return SIXES_ROLE_INVALID;
+
+	// Keep the pre-rename command identifier working for existing configs.
+	if ( FStrEq( pRoleId, "combo_scout" ) )
+		return SIXES_ROLE_POCKET_SCOUT;
 
 	for ( int i = 0; i < SIXES_ROLE_COUNT; i++ )
 	{

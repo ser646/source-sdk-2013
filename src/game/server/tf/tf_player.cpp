@@ -7774,7 +7774,13 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	{
 		if ( ShouldRunRateLimitedCommand( args ) )
 		{
-			if ( GetTeamNumber() == TEAM_UNASSIGNED )
+			// Sixes: closing the welcome menu must return to role selection, never
+			// auto-assign a player to a game team outside the role lobby.
+			if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+			{
+				ShowViewPortPanel( PANEL_SIXES_LOBBY );
+			}
+			else if ( GetTeamNumber() == TEAM_UNASSIGNED )
 			{
 				if ( ShouldForceAutoTeam() )
 				{
@@ -8198,7 +8204,13 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	{
 		if ( ShouldRunRateLimitedCommand( args ) )
 		{
-			if ( ShouldForceAutoTeam() )
+			// Sixes: keep the MOTD behavior, but replace its team-assignment shortcut
+			// with the authoritative role lobby.
+			if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+			{
+				ShowViewPortPanel( PANEL_SIXES_LOBBY );
+			}
+			else if ( ShouldForceAutoTeam() )
 			{
 				int nPreferedTeam = TF_TEAM_AUTOASSIGN;
 				PlayerHistoryInfo_t *pPlayerInfo = ( TFGameRules() ) ? TFGameRules()->PlayerHistory_GetPlayerInfo( this ) : NULL;
@@ -8343,6 +8355,13 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	{
 		if ( ShouldRunRateLimitedCommand( args ) )
 		{
+			// Sixes: autoteam is not a valid role-selection path.
+			if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+			{
+				ShowViewPortPanel( PANEL_SIXES_LOBBY );
+			}
+			else
+			{
 			const IMatchGroupDescription *pMatchDesc = GetMatchGroupDescription( TFGameRules()->GetCurrentMatchGroup() );
 			if ( !pMatchDesc || pMatchDesc->BAllowTeamChange() )
 			{
@@ -8357,6 +8376,7 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 						ShowViewPortPanel( ( iTeam == TF_TEAM_RED ) ? PANEL_CLASS_RED : PANEL_CLASS_BLUE );
 					}
 				}
+			}
 			}
 		}
 

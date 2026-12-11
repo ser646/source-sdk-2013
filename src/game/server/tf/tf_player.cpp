@@ -6304,6 +6304,15 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		return false;
 	}
 
+	// Resolve the connection identity before changing teams so an invalid
+	// userid cannot leave the player moved without a committed role slot.
+	int nUserID = GetUserID();
+	if ( nUserID < 0 )
+	{
+		Warning( "CTFPlayer::%s - could not resolve server userid; role not assigned.\n", __FUNCTION__ );
+		return false;
+	}
+
 	// A team change (if any) must land and verify before the occupancy commit.
 	// ChangeTeam's Sixes hook releases slots this player held, which is exactly
 	// what we want when moving between teams; same-team role swaps are covered by
@@ -6318,13 +6327,6 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 			ClientPrint( this, HUD_PRINTCENTER, "Could not move you to that team; role not assigned." );
 			return false;
 		}
-	}
-
-	int nUserID = GetUserID();
-	if ( nUserID < 0 )
-	{
-		Warning( "CTFPlayer::%s - could not resolve server userid; role not assigned.\n", __FUNCTION__ );
-		return false;
 	}
 
 	// Commit the new occupancy using a connection-specific identity. Edict

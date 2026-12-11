@@ -282,6 +282,8 @@ klasy (również dla `random` i `auto`), a przed dalszymi skutkami zmiany:
 - wywołanie bez slotu lub z inną klasą jest odrzucane.
 
 To uzupełnia, a nie zastępuje, kontrolę komendy klienta i bramkę startu meczu.
+Ponieważ ograniczenie pojedynków może nadpisać klasę już po początkowej walidacji,
+Patch #16 ponownie sprawdza klasę końcową bezpośrednio przed jej zapisaniem.
 Nadal potrzebny jest audyt innych bezpośrednich wywołań
 `SetDesiredPlayerClassIndex()` oraz kompilacja i testy live.
 

@@ -1,9 +1,8 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose:	Sixes Patch #4 - role lobby VGUI panel. Shown to joining players
-//			in place of the classic team selection screen when both
-//			sixes_enabled and sixes_lobby are on (see the team_ui_setup
-//			hook in tf_player.cpp).
+//			in place of the classic team selection screen whenever sixes_enabled
+//			is on (see the team_ui_setup hook in tf_player.cpp).
 //
 //=============================================================================//
 

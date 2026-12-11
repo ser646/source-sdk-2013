@@ -255,7 +255,7 @@ do czasu alternatywnie — testy logiką serwera przez konsolę hosta po Patch #
 | # | Pytanie | kiedy potrzebne |
 |---|---|---|
 | Q1 | Dokładne hooki sprzątania disconnect/reconnect dla zwalniania slotu (ścieżki teardown `CTFPlayer`/`TFGameRules`) — audyt kodu | przed Patch #3 (S4) |
-| Q2 | Metoda wykrywania hosta na lan-serverze (listen server: lokalny gracz?) — weryfikacja API | przed Patch #5/#6 |
+| Q2 | Wykrywanie hosta listen-servera jest rozwiązane: `UTIL_GetListenServerHost()` zwraca hosta; istniejący kod `tf_player.cpp` już porównuje `this` z tym wskaźnikiem. Jeśli dodamy komendę host-start, autoryzować ją przez ten helper, nie przez `entindex()==1` ani `!IsDedicatedServer()`. | `tf_player.cpp` — istniejące użycie `UTIL_GetListenServerHost()` |
 | Q3 | Ready-up: wykorzystać wbudowany `mp_tournament_readymode` (`sixes_base.cfg`) i `mp_tournament_readymode_team_size 6` (`sixes_6v6.cfg`); zmiana składu/roli resetuje gotowość obu dotkniętych drużyn. Nadal do weryfikacji na żywo: czy HUD/stan pre-match działa poprawnie w lokalnym CP oraz czy potrzebny jest osobny przycisk hosta do ręcznego startu. | przed testem lokalnym 6v6 |
 | Q4 | Polityka na zjedzie w trakcie meczu: 5v6 dalej / pauza / restart — decyzja produktowa + implementacja | przed Patch #7 |
 | Q5 | Dokładny payload eventu lobby (pola typowane vs pakowany string) — decyzyjne przy implementacji | Patch #3/#4 |

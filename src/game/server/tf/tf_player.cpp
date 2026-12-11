@@ -7036,7 +7036,7 @@ void CTFPlayer::ForceChangeTeam( int iTeamNum, bool bFullTeamSwitch )
 	// forced moves would otherwise leave a player without a matching role slot.
 	if ( TFGameRules()->GetSixesEnabled() && iNewTeam != GetTeamNumber() )
 	{
-		Warning( "Blocked forced team change for %s in Sixes (requested team %d). Use the role lobby.\\n",
+		Warning( "Blocked forced team change for %s in Sixes (requested team %d). Use the role lobby.\n",
 			GetPlayerName(), iNewTeam );
 		ClientPrint( this, HUD_PRINTCENTER, "Team changes in Sixes must be made through the role lobby." );
 		return;

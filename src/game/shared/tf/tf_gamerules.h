@@ -638,9 +638,6 @@ bool IsCreepWaveMode( void ) const;
 	int GetSixesMaxPerTeam( void ) const;
 	// Sixes: master switch for the role/lobby system (independent of the player cap above).
 	bool GetSixesEnabled( void ) const;
-	// Sixes Patch #4: when true (and sixes_enabled), joining players get the role lobby
-	// panel instead of the classic team selection screen.
-	bool GetSixesLobbyMode( void ) const;
 	// Sixes Patch #4: replicated slot-occupancy snapshot for client UIs ('T' = taken,
 	// '-' = free; RED slots first in role order, then BLUE). Updated by the server only.
 	const char *GetSixesSlotMap( void ) const;

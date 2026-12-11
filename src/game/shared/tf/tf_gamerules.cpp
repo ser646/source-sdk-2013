@@ -7843,7 +7843,8 @@ bool CTFGameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 
 	const char *pcmd = args[0];
 
-	if ( IsInTournamentMode() == true && IsInPreMatch() == true )
+	bool bSixesPregameReadyMode = GetSixesEnabled() && UsePlayerReadyStatusMode() && State_Get() == GR_STATE_PREGAME;
+	if ( ( IsInTournamentMode() == true && IsInPreMatch() == true ) || bSixesPregameReadyMode )
 	{
 		if ( FStrEq( pcmd, "tournament_readystate" ) )
 		{
@@ -7944,7 +7945,7 @@ bool CTFGameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 
 		if ( FStrEq( pcmd, "tournament_player_readystate" ) )
 		{
-			if ( State_Get() != GR_STATE_BETWEEN_RNDS )
+			if ( State_Get() != GR_STATE_BETWEEN_RNDS && !bSixesPregameReadyMode )
 				return true;
 
 			const IMatchGroupDescription* pMatchDesc = GetMatchGroupDescription( GetCurrentMatchGroup() );

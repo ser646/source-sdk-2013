@@ -6836,6 +6836,17 @@ void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
 	// Some game modes will overrule our player-based logic
 	iTeam = TFGameRules()->GetTeamAssignmentOverride( this, iTeam );
 
+	// In Sixes, joining or switching to a playing team is only permitted
+	// through SixesTrySelectRole(), which atomically reserves the role slot.
+	// A raw jointeam command must never create an unassigned team occupant.
+	if ( TFGameRules()->GetSixesEnabled() &&
+		iTeam >= FIRST_GAME_TEAM &&
+		iTeam != GetTeamNumber() )
+	{
+		ClientPrint( this, HUD_PRINTCENTER, "Choose a role in the Sixes lobby to join a team." );
+		return;
+	}
+
 	// Sixes locks a player's team for the duration of a live round. Leaving
 	// for spectator or switching sides would invalidate the role roster and
 	// must not be a client-command escape hatch.

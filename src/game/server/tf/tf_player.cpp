@@ -6840,7 +6840,6 @@ void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
 	// for spectator or switching sides would invalidate the role roster and
 	// must not be a client-command escape hatch.
 	if ( TFGameRules()->GetSixesEnabled() &&
-		GetTeamNumber() >= FIRST_GAME_TEAM &&
 		iTeam != GetTeamNumber() &&
 		TFGameRules()->State_Get() != GR_STATE_PREGAME &&
 		TFGameRules()->State_Get() != GR_STATE_BETWEEN_RNDS )

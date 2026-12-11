@@ -250,6 +250,24 @@ do czasu alternatywnie — testy logiką serwera przez konsolę hosta po Patch #
 
 ---
 
+## 9.1 Patch #15 — samonaprawa klasy przy ponownym wyborze roli
+
+Bramka startu z Patch #14 sprawdza zgodność klasy docelowej z rolą. Audyt wykazał,
+że ścieżka ponownego kliknięcia już posiadanej roli zwracała sukces bez ponownej
+synchronizacji klasy. Jeśli inna ścieżka serwerowa zmieniła `GetDesiredPlayerClassIndex()`,
+gracz mógł utknąć z poprawnym slotem i niepoprawną klasą.
+
+Patch #15 zmienia ten przypadek w bezpieczną operację naprawczą:
+- prawidłowa klasa nadal oznacza idempotentny no-op;
+- niezgodna klasa jest przywracana do klasy wymaganej przez rolę;
+- emitowany jest standardowy event `player_changeclass`;
+- włączony ready-up jest resetowany, a gracz nieżyjący otrzymuje respawn;
+- naprawa jest blokowana w ostatnich pięciu sekundach odliczania.
+
+Weryfikacja statyczna nie zastępuje kompilacji ani testu live. Należy sprawdzić
+ponowne kliknięcie tej samej roli po wymuszonej zmianie klasy oraz potwierdzić,
+że odliczanie ready-up zostaje zresetowane.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

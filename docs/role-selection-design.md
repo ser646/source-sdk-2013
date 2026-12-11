@@ -256,7 +256,7 @@ do czasu alternatywnie — testy logiką serwera przez konsolę hosta po Patch #
 |---|---|---|
 | Q1 | Dokładne hooki sprzątania disconnect/reconnect dla zwalniania slotu (ścieżki teardown `CTFPlayer`/`TFGameRules`) — audyt kodu | przed Patch #3 (S4) |
 | Q2 | Metoda wykrywania hosta na lan-serverze (listen server: lokalny gracz?) — weryfikacja API | przed Patch #5/#6 |
-| Q3 | Bramka startu meczu: gotowość turniejowa `mp_tournament` vs własne `sixes_ready` + start hosta; confirmacja live zachowania CP (F17) | przed Patch #7 |
+| Q3 | Ready-up: wykorzystać wbudowany `mp_tournament_readymode` (`sixes_base.cfg`) i `mp_tournament_readymode_team_size 6` (`sixes_6v6.cfg`); zmiana składu/roli resetuje gotowość obu dotkniętych drużyn. Nadal do weryfikacji na żywo: czy HUD/stan pre-match działa poprawnie w lokalnym CP oraz czy potrzebny jest osobny przycisk hosta do ręcznego startu. | przed testem lokalnym 6v6 |
 | Q4 | Polityka na zjedzie w trakcie meczu: 5v6 dalej / pauza / restart — decyzja produktowa + implementacja | przed Patch #7 |
 | Q5 | Dokładny payload eventu lobby (pola typowane vs pakowany string) — decyzyjne przy implementacji | Patch #3/#4 |
 | Q6 | Feasibility i metoda dwóch egzemplarzy gry na jednej maszynie do testów 2-graczowych (dwa profile/userdata? osobna kopia `game/`?) | przed testami Patch #3+ |

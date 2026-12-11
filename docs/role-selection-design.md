@@ -307,6 +307,23 @@ muszą ponownie przejść ready-up.
 To jest kontrola serwerowa; wymaga kompilacji oraz testu disconnect/reconnect
 i zmiany roli między rundami.
 
+## 9.4 Patch #18 — blokada zmiany drużyny w trakcie rundy
+
+Role są przypisane do konkretnej drużyny. Zwykła komenda `jointeam` pozwalała
+jednak graczowi próbować opuścić skład w trakcie aktywnej rundy, a automatyczne
+balansowanie mogło przenosić graczy niezależnie od ich ról.
+
+Patch #18:
+- odrzuca dobrowolną zmianę drużyny lub przejście na spectatora przez gracza
+  Sixes podczas aktywnej rundy;
+- nadal dopuszcza zmianę drużyny w PREGAME i BETWEEN_RNDS, gdzie gracz musi
+  ponownie wybrać rolę;
+- wyłącza automatyczne balansowanie drużyn w Sixes, ponieważ sloty ról są
+  przypisane do konkretnej strony.
+
+Wymagany test: próba `jointeam` i `spectate` w trakcie rundy, a następnie
+zmiana drużyny w przerwie i ponowne kompletowanie ról.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

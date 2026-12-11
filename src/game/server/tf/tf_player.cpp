@@ -6312,6 +6312,14 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		return false;
 	}
 
+	// Sixes is a human competitive roster. Bots cannot participate in role
+	// selection and must not occupy one of the twelve authoritative slots.
+	if ( IsBot() )
+	{
+		ClientPrint( this, HUD_PRINTCENTER, "Bots cannot occupy Sixes role slots." );
+		return false;
+	}
+
 	// Team assignment is overridden by MvM, Arena and GC-managed matches.
 	// Sixes role selection is currently a local CP/CTF LAN flow; reject these
 	// modes before ChangeTeam can move the player and release an existing slot.

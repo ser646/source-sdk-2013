@@ -6345,7 +6345,41 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 
 	if ( bHeldSlot && iOldRole == iRole )
 	{
-		// Idempotent re-request of the role we already hold.
+		// A repeated role request is normally a no-op. However, the role slot
+		// and desired class are separate pieces of state: repair the class if
+		// another server-side path changed it, otherwise the initial start gate
+		// would reject this roster with no way for the player to self-correct.
+		int iRequiredClass = SixesRoles_ClassForRole( iRole );
+		if ( GetDesiredPlayerClassIndex() != iRequiredClass )
+		{
+			// Preserve the same final-countdown lockout used for role changes.
+			if ( TFGameRules()->UsePlayerReadyStatusMode() &&
+				TFGameRules()->GetRoundRestartTime() > 0.f &&
+				TFGameRules()->GetRoundRestartTime() <= gpGlobals->curtime + 5.0f )
+			{
+				ClientPrint( this, HUD_PRINTCENTER, "Role/class repair is locked during the final ready countdown." );
+				return false;
+			}
+
+			SetDesiredPlayerClassIndex( iRequiredClass );
+
+			IGameEvent *pEvent = gameeventmanager->CreateEvent( "player_changeclass" );
+			if ( pEvent )
+			{
+				pEvent->SetInt( "userid", GetUserID() );
+				pEvent->SetInt( "class", iRequiredClass );
+				gameeventmanager->FireEvent( pEvent );
+			}
+
+			if ( TFGameRules()->UsePlayerReadyStatusMode() )
+				TFGameRules()->PlayerReadyStatus_ResetState();
+
+			if ( !IsAlive() && GetTeamNumber() >= FIRST_GAME_TEAM )
+				ForceRespawn();
+
+			Warning( "CTFPlayer::%s - repaired class for existing Sixes role '%d' on %s.\\n", __FUNCTION__, iRole, GetPlayerName() );
+		}
+
 		return true;
 	}
 

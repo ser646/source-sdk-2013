@@ -651,6 +651,7 @@ bool IsCreepWaveMode( void ) const;
 	void				SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerUserID );
 	bool			SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam, int &iOutRole );
 	void			SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer );
+	bool			SixesHasValidRoleRoster( void ); // Complete 6v6 roster and role/class consistency.
 	// Republish the sixes_slot_map cvar only when its contents actually changed.
 	void			SixesPublishSlotMap( void );
 #endif // GAME_DLL

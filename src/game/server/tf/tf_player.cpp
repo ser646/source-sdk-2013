@@ -8459,15 +8459,10 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	}
 	else if ( FStrEq( pcmd, "team_ui_setup" ) )
 	{
-		// Sixes Patch #4: with the role system AND the lobby switch both enabled,
-		// joining players get the role lobby instead of the classic team doors.
-		// Everyone else keeps the vanilla path untouched (safety: a server running
-		// this mod without sixes_lobby behaves exactly like before).
-
+		// Sixes role enforcement and its lobby are one feature: when enabled,
+		// the role lobby must be the only client-facing team/class entry point.
 		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
 		{
-			// Role enforcement is active whenever Sixes is enabled, so the role
-			// lobby must remain the only client-facing team/class entry point.
 			ShowViewPortPanel( PANEL_SIXES_LOBBY );
 			return true;
 		}

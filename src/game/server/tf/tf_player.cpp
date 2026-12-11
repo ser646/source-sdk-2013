@@ -7481,6 +7481,21 @@ void CTFPlayer::HandleCommand_JoinClass( const char *pClassName, bool bAllowSpaw
 		iClass = iDuelClass;
 	}
 
+	// Duel restrictions are applied after the initial class request has been
+	// resolved. Revalidate the final class so this internal override cannot
+	// bypass the Sixes role/class contract.
+	if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+	{
+		int iRoleTeam = -1;
+		int iRole = -1;
+		if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iRoleTeam, iRole ) ||
+			iClass != SixesRoles_ClassForRole( iRole ) )
+		{
+			ClientPrint( this, HUD_PRINTCENTER, "Your Sixes role determines your class." );
+			return;
+		}
+	}
+
 	SetDesiredPlayerClassIndex( iClass );
 	IGameEvent * event = gameeventmanager->CreateEvent( "player_changeclass" );
 	if ( event )

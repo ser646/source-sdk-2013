@@ -825,6 +825,19 @@ ConVar tf_tournament_classchange_ready_allowed( "tf_tournament_classchange_ready
 // Sixes: hard per-team player cap enforced on join/auto-assign (see tf_player.cpp). 0 disables the cap.
 ConVar sixes_max_per_team( "sixes_max_per_team", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes mode: maximum number of players allowed on each team. 0 disables the cap." );
 
+// Sixes: master switch for the role/lobby system (Patch #3+). Independent of sixes_max_per_team:
+// with this at 0 everything behaves exactly like vanilla TF2 plus Patch #1 cap enforcement only.
+ConVar sixes_enabled( "sixes_enabled", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: enable the role-based team/class assignment system (server-authoritative role slots; classic jointeam/joinclass are blocked for players without a role slot)." );
+
+// Sixes Patch #4: with sixes_enabled also set, opening the team UI (team_ui_setup after
+// briefing / map info) opens the role lobby panel instead of the classic team doors.
+ConVar sixes_lobby( "sixes_lobby", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: replace the classic team selection screen with the role lobby panel when players join." );
+
+// Sixes Patch #4: replicated snapshot of role-slot occupancy read by the client lobby UI.
+// Format: 12 characters - RED slots in role order (flank_scout..medic), then BLUE slots;
+// 'T' = occupied, '-' = free. Server-updated only; clients treat it as read-only state.
+ConVar sixes_slot_map( "sixes_slot_map", "------------", FCVAR_REPLICATED | FCVAR_NOTIFY, "Sixes: live role-slot occupancy ('T'=taken,'-'=free); RED slots first (role order), then BLUE." );
+
 ConVar tf_classlimit( "tf_classlimit", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Limit on how many players can be any class (i.e. tf_class_limit 2 would limit 2 players per class).\n", true, 0.f, false, 0.f );
 ConVar tf_player_movement_restart_freeze( "tf_player_movement_restart_freeze", "1", FCVAR_REPLICATED, "When set, prevent player movement during round restart" );
 
@@ -3361,6 +3374,16 @@ CTFGameRules::CTFGameRules()
 	m_iPrevRoundState = -1;
 	m_iCurrentRoundState = -1;
 	m_iCurrentMiniRoundMask = 0;
+
+#ifdef GAME_DLL
+	// Sixes role slot table starts empty on every map load (the gamerules entity is
+	// re-created per level, which also invalidates any stale entindexes from a prior map).
+	for ( int iSixesTeam = 0; iSixesTeam < ARRAYSIZE( m_aSixesRoleSlots ); iSixesTeam++ )
+	{
+		for ( int iSixesRole = 0; iSixesRole < SIXES_ROLE_COUNT; iSixesRole++ )
+			m_aSixesRoleSlots[ iSixesTeam ][ iSixesRole ] = SIXES_ROLE_SLOT_EMPTY;
+	}
+#endif // GAME_DLL
 
 	m_iPreviousTeamSize = 0;
 
@@ -8087,6 +8110,18 @@ void CTFGameRules::Think()
 		m_bMapCycleNeedsUpdate = false;
 		LoadMapCycleFile();
 	}
+
+#ifdef GAME_DLL
+	// Sixes dev helper: service deferred sixes_selftest actions queued before a
+	// player connected (queue lives in tf_player.cpp). Remove with the command once
+	// live verification of Patch #3 passes.
+	extern void SixesSelftestServicePending( void );
+	SixesSelftestServicePending();
+
+	// Sixes Patch #4: keep the replicated slot map fresh so disconnects and other
+	// lazily freed slots stay visible in client UIs (setters already publish inline).
+	SixesPublishSlotMap();
+#endif
 
 	if ( g_fGameOver )
 	{
@@ -17702,6 +17737,150 @@ int CTFGameRules::GetSixesMaxPerTeam( void ) const
 {
 	return sixes_max_per_team.GetInt();
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: Sixes role/lobby system master switch. See the sixes_enabled cvar.
+//-----------------------------------------------------------------------------
+bool CTFGameRules::GetSixesEnabled( void ) const
+{
+	return sixes_enabled.GetBool();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Sixes Patch #4 lobby switch. The lobby panel opens when this AND
+//          GetSixesEnabled() are true (see the team_ui_setup handler in tf_player.cpp).
+//-----------------------------------------------------------------------------
+bool CTFGameRules::GetSixesLobbyMode( void ) const
+{
+	return sixes_lobby.GetBool();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Read-only access to the replicated slot map for client UI code.
+//          The server (see SixesPublishSlotMap) is the only writer.
+//-----------------------------------------------------------------------------
+const char *CTFGameRules::GetSixesSlotMap( void ) const
+{
+	return sixes_slot_map.GetString();
+}
+
+#ifdef GAME_DLL
+//-----------------------------------------------------------------------------
+// Purpose: Sixes role-slot occupancy bookkeeping (server authoritative).
+//          Slots map [team][role] -> player entindex (SIXES_ROLE_SLOT_EMPTY when
+//          free). The getter validates that a recorded entindex still points at a
+//          connected player on the expected team and self-clears stale entries -
+//          this also covers disconnect edges the engine may skip during game-over
+//          states (see docs/role-selection-design.md, section 13.1).
+//-----------------------------------------------------------------------------
+
+int CTFGameRules::SixesGetRoleSlotOccupant( int iTeam, int iRole )
+{
+	if ( !IsValidTFTeam( iTeam ) || !SixesRoles_IsValidRole( iRole ) )
+		return SIXES_ROLE_SLOT_EMPTY;
+
+	int nPlayerEntIndex = m_aSixesRoleSlots[ iTeam ][ iRole ];
+	if ( nPlayerEntIndex == SIXES_ROLE_SLOT_EMPTY )
+		return SIXES_ROLE_SLOT_EMPTY;
+
+	CBasePlayer *pPlayer = UTIL_PlayerByIndex( nPlayerEntIndex );
+	if ( !pPlayer || FNullEnt( pPlayer->edict() ) || !pPlayer->IsConnected() )
+	{
+		// Stale entry (disconnected, or entindex reused after reconnect): free it.
+		m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
+		return SIXES_ROLE_SLOT_EMPTY;
+	}
+
+	if ( pPlayer->GetTeamNumber() != iTeam )
+	{
+		// Player is no longer on the team this slot belongs to (forced change path);
+		// treat the slot as free rather than mis-attributing it.
+		m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
+		return SIXES_ROLE_SLOT_EMPTY;
+	}
+
+	return nPlayerEntIndex;
+}
+
+void CTFGameRules::SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerEntIndex )
+{
+	if ( !IsValidTFTeam( iTeam ) || !SixesRoles_IsValidRole( iRole ) )
+		return;
+
+	m_aSixesRoleSlots[ iTeam ][ iRole ] = nPlayerEntIndex;
+
+	SixesPublishSlotMap();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Serialize current occupancy into the sixes_slot_map cvar, but only
+//          when it actually changed - the engine replicates a replicated cvar
+//          to clients whenever its value is flagged dirty. Called after every
+//          explicit slot mutation and (once per think) from CTFGameRules::Think
+//          so lazily freed stale entries (disconnects) reach client UIs too.
+//-----------------------------------------------------------------------------
+static char s_szSixesPublishedMap[ SIXES_ROLE_COUNT * 2 + 1 ] = "";
+
+void CTFGameRules::SixesPublishSlotMap( void )
+{
+	char szBuf[ SIXES_ROLE_COUNT * 2 + 1 ];
+	int nOff = 0;
+
+	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
+	{
+		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
+			szBuf[ nOff++ ] = ( SixesGetRoleSlotOccupant( iTeam, iRole ) == SIXES_ROLE_SLOT_EMPTY ) ? '-' : 'T';
+	}
+	szBuf[ nOff ] = '\0';
+
+	if ( strcmp( szBuf, s_szSixesPublishedMap ) != 0 )
+	{
+		V_strncpy( s_szSixesPublishedMap, szBuf, sizeof( s_szSixesPublishedMap ) );
+		sixes_slot_map.SetValue( szBuf );
+	}
+}
+
+bool CTFGameRules::SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam, int &iOutRole )
+{
+	iOutTeam = -1;
+	iOutRole = -1;
+
+	if ( !pPlayer || !pPlayer->IsConnected() )
+		return false;
+
+	int nEntIndex = pPlayer->entindex();
+	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
+	{
+		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
+		{
+			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nEntIndex )
+			{
+				iOutTeam = iTeam;
+				iOutRole = iRole;
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
+
+void CTFGameRules::SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer )
+{
+	if ( !pPlayer )
+		return;
+
+	int nEntIndex = pPlayer->entindex();
+	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
+	{
+		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
+		{
+			if ( m_aSixesRoleSlots[ iTeam ][ iRole ] == nEntIndex )
+				m_aSixesRoleSlots[ iTeam ][ iRole ] = SIXES_ROLE_SLOT_EMPTY;
+		}
+	}
+}
+#endif // GAME_DLL
 
 //-----------------------------------------------------------------------------
 // Purpose: 

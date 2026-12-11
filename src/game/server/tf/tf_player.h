@@ -166,6 +166,10 @@ public:
 	void				HandleCommand_JoinClass( const char *pClassName, bool bAllowSpawn = true );
 	void				HandleCommand_JoinTeam_NoMenus( const char *pTeamName );
 
+	// Sixes role system: atomically assign a role slot (and the matching class) to
+	// this player. Returns false when the request was refused; see implementation.
+	bool				SixesTrySelectRole( const char *pRoleId );
+
 	void				CreateViewModel( int iViewModel = 0 );
 	CBaseViewModel		*GetOffHandViewModel();
 	void				SendOffHandViewModelActivity( Activity activity );

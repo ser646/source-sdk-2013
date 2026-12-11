@@ -1,0 +1,80 @@
+# Sixes — przekazanie pracy (stan na 2026-12-11)
+
+Gałąź: `sixes/dev`. ostatni commit przed tym dokumentem: `1df1c2b1` (Patch #1).
+Ten commit = Patch #4 (Role Lobby) jako **WIP — weryfikacja renderowania otwarta**.
+
+## Co jest gotowe i zweryfikowane
+
+- **Patch #1/#2/#3** (commitowane wcześniej): egzekwowanie lineupu 6v6 serwerowo
+  (2×Scout, 2×Soldier, 1×Demoman, 1×Medic), mirror client-side, konfigi meczowe
+  (`game/mod_tf/cfg/sixes_*.cfg` — trackowane w gicie), whitelist.
+- **Patch #4 — logika serwera** (zweryfikowane na żywo przez console.log):
+  handler `team_ui_setup` w `src/game/server/tf/tf_player.cpp` odbiera
+  `sixes_enabled=1 sixes_lobby=1`, żąda `PANEL_SIXES_LOBBY` i pomija vanilla ścieżkę.
+  Serwer bez `sixes_lobby` zachowuje zwykłe menu drużyn (nietknięty).
+- **Patch #4 — panel kliencki** (`src/game/client/tf/vgui/tf_sixeslobby.cpp/.h`,
+  `src/game/shared/tf/sixes_roles.h`, wpis w `viewport_panel_names.h` +
+  `tf_viewport.cpp`): budowa kontrolek, paleta, auto-centrowanie, obsługa kliknięć
+  role/obserwator, auto-zamknięcie po przyznaniu drużyny — **cała logika działa**
+  (potwierdzone breadcrumb-ami: panel tickowany ~60 fps, kontrolki widoczne).
+
+## Otwarty problem (DO ROZWIAZENIA) — niewidoczny panel lobby
+
+Panel istnieje logicznie i się „maluje", ale **na ekranie go nie widać**:
+
+- vgui raportuje: `ShowPanel(1)` → pozycja (425,110), rozmiar 430×500, `vis=1`,
+  wszystkie kontrolki alive (`hdr/stat/role buttons`), ticki `Update()` co klatkę,
+  wywołania `Paint()` co klatkę;
+- mimo testowego czerwonego tła (`SetBgColor(255,0,0)`) i surowego
+  `DrawFilledRect` na ISurface — **zero pikseli panelu na screenie** (zrzuty ekranu).
+
+Hipotezy do sprawdzenia:
+1. Panel jest podpięty do drzewa vgui, ale rysowany przez surface odrywanego
+   przed kompozycją klatki (TF2 hinty / MOTD blackboard przejmują warstwę renderu).
+2. Rodzic panelu (viewport) ma stan, w którym jego descendants są wykluczone z
+   kompozytowania, mimo że `Paint()` się woła.
+
+Jak diagnozować: dodać tymczasowe `ConMsg` breadcrumb-y (były usunięte przed tym
+commit-em — patrz historia commita WIP; pełny zestaw był w `tf_sixeslobby.cpp`:
+ApplySchemeSettings / Paint z parent+children / Update tick / ShowPanel / state
+dump kontrolki / OnCommand) oraz testowe `kPanelBg(255,0,0)` + `DrawFilledRect`.
+Diagnostics zostały świadomie usunięte, bo kod ma być czysty dla odbiorcy.
+
+## Jak budować i uruchamiać
+
+- Build Release: **`..\tools\build.ps1`** (katalog nadrzędny repo!):
+  `powershell -ExecutionPolicy Bypass -File ..\tools\build.ps1`
+  Przed buildem ubij grę: `Stop-Process -Name mod_tf_win64 -Force`.
+- Uruchomienie LAN z regułami Sixes (z working dir `game\`):
+  `mod_tf_win64.exe -allowdebug -condebug +exec sixes_6v6.cfg +map cp_granary`
+  (`-condebug` ZAWSZE — bez niego console.log jest myląco stary).
+- Logi: `game\mod_tf\console.log`. Testowa mapa: `cp_granary` (nie commitowana!).
+
+## Dokumentacja w repo
+
+- `docs/role-selection-design.md` — pełny projekt wyboru ról/matchmakingu.
+- `PLAN_ROLE_LOBBY.md` — plan przebudowy menu drużyny na lobby (propozycja).
+- `AGENTS.md`, `INSTRUKCJA.md` — instrukcje operacyjne dla agenta AI (OpenCode);
+  przy pracy ręcznej częściowo irrelevantne, ale zawierają wartościowe pułapki
+  TF2/vgui (np. „nie maksymalizuj okna", `-condebug`).
+
+## Zasady twarde (z AGENTS.md)
+
+- NIGDY commitować: `game/mod_tf/maps/cp_granary.bsp` oraz `opencode.json`
+  (są w `.gitignore` — zweryfikowane `git check-ignore`).
+- Test na żywo przed commitem; „done ≠ sukces" — zawsze weryfikacja zrzutem/logiem.
+
+## Czego NIE ma w repo (świadomie usunięte przy przekazaniu)
+
+- `hk3.exe` — scratch logger klawiatury (SetWindowsHookEx), śmieci debugowe.
+- `tools/sixes_live_verify.ps1` — martwy harness Patch #3 (brakował pliku
+  `listenserver_gateon.bak`). Jeśli ktoś potrzebuje live-verify: napisać od nowa
+  na kanale console.log (tam jest wzorzec w historii).
+
+## Pierwsze kroki dla odbiorcy
+
+1. `..\tools\build.ps1`, uruchom gry z `-condebug +exec sixes_6v6.cfg +map cp_granary`.
+2. Przeklikaj MOTD/poradniki TF2 (KONTYNUUJ ×2) — potem sprawdz, czy pojawia się
+   lobby ról; jeśli nie, odpal sekcję „Otwarty problem" powyżej.
+3. Rozwiąż renderowanie, usuń ewentualne diagnostic-i, przetestuj pełny flow
+   (wybór roli → przyznanie slotu → auto-zamknięcie panelu), Commit.

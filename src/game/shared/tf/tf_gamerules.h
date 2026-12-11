@@ -26,6 +26,7 @@
 #include "GameEventListener.h"
 #include "tf_gamestats_shared.h"
 #include "tf_match_description.h"
+#include "sixes_roles.h"	// Sixes role definitions + slot sentinel (role/lobby system)
 
 #ifdef CLIENT_DLL
 #include "c_tf_player.h"
@@ -635,6 +636,29 @@ bool IsCreepWaveMode( void ) const;
 
 	// Sixes: maximum number of players allowed on each team (0 = cap disabled).
 	int GetSixesMaxPerTeam( void ) const;
+	// Sixes: master switch for the role/lobby system (independent of the player cap above).
+	bool GetSixesEnabled( void ) const;
+	// Sixes Patch #4: when true (and sixes_enabled), joining players get the role lobby
+	// panel instead of the classic team selection screen.
+	bool GetSixesLobbyMode( void ) const;
+	// Sixes Patch #4: replicated slot-occupancy snapshot for client UIs ('T' = taken,
+	// '-' = free; RED slots first in role order, then BLUE). Updated by the server only.
+	const char *GetSixesSlotMap( void ) const;
+
+#ifdef GAME_DLL
+	// Sixes role-slot bookkeeping (server authoritative). Slots map
+	// [team][role] -> player entindex, or SIXES_ROLE_SLOT_EMPTY when free.
+	// Occupancy getters validate that a recorded entindex still points at a
+	// connected player on the expected team and self-clear stale entries, which
+	// also covers disconnect edges the engine may skip (design doc section 13.1).
+	int				SixesGetRoleSlotOccupant( int iTeam, int iRole );
+	void			SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerEntIndex );
+	bool			SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam, int &iOutRole );
+	void			SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer );
+	// Republish the sixes_slot_map cvar only when its contents actually changed.
+	void			SixesPublishSlotMap( void );
+#endif // GAME_DLL
+
 	// Are we showing the match-start-countdown doors right now
 	bool BInMatchStartCountdown() const;
 #ifdef GAME_DLL
@@ -1064,6 +1088,10 @@ private:
 	void CheckHelltowerCartAchievement( int iTeam );
 
 	Vector2D	m_vecPlayerPositions[MAX_PLAYERS_ARRAY_SAFE];
+
+	// Sixes role slot occupancy: [team][role] -> player entindex, or
+	// SIXES_ROLE_SLOT_EMPTY when free. Reset on every map load (see constructor).
+	int			m_aSixesRoleSlots[ TF_TEAM_COUNT ][ SIXES_ROLE_COUNT ];
 
 	CUtlVector<CHandle<CHealthKit> > m_hDisabledHealthKits;	
 

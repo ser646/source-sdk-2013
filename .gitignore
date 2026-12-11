@@ -518,3 +518,11 @@ FodyWeavers.xsd
 !game/mod_tf/cfg/sixes_whitelist.txt
 
 /game/platform/config/
+
+# Sixes: local-only agent config and generated/copied game content (never commit)
+/opencode.json
+/hk3.exe
+*.dmx
+/game/mod_tf/maps/
+/game/mod_tf/media/
+/game/mod_tf/downloadlists/

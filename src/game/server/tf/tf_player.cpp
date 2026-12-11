@@ -8,6 +8,7 @@
 #include "cbase.h"
 #include "tf_player.h"
 #include "tf_gamerules.h"
+#include "sixes_roles.h"	// Sixes role table + slot sentinel (role/lobby system)
 #include "tf_gamestats.h"
 #include "KeyValues.h"
 #include "viewport_panel_names.h"
@@ -6249,6 +6250,322 @@ bool CTFPlayer::ShouldForceAutoTeam( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Sixes role selection - server-authoritative atomic assignment (Patch #3).
+//          Any connected client may request a role while sixes_enabled is on,
+//          first-come-first-served; duplicate slots are refused. Occupancy is
+//          committed only after the team change verifies, so a failed step leaves
+//          the previous state untouched. No per-player authorization yet (Patch #4).
+//-----------------------------------------------------------------------------
+bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
+{
+	if ( !TFGameRules() || !TFGameRules()->GetSixesEnabled() )
+	{
+		Warning( "CTFPlayer::%s - the Sixes role system is disabled (sixes_enabled).\n", __FUNCTION__ );
+		return false;
+	}
+
+	int iRole = SixesRoles_FindRoleById( pRoleId );
+	if ( !SixesRoles_IsValidRole( iRole ) )
+	{
+		Warning( "CTFPlayer::%s - invalid role id '%s'.\n", __FUNCTION__, pRoleId ? pRoleId : "" );
+		ClientPrint( this, HUD_PRINTCENTER, "Unknown role. Pick one from the lobby." );
+		return false;
+	}
+
+	int iOldTeam = -1;
+	int iOldRole = -1;
+	bool bHeldSlot = TFGameRules()->SixesFindPlayerRoleSlot( this, iOldTeam, iOldRole );
+
+	if ( bHeldSlot && iOldRole == iRole )
+	{
+		// Idempotent re-request of the role we already hold.
+		return true;
+	}
+
+	// Resolve target team: keep our current game team when possible, otherwise
+	// auto-assign - GetAutoTeam() is funnelled through SixesResolveJoinTeam and
+	// therefore already respects sixes_max_per_team. Refuse when no team is open.
+	int iTargetTeam = GetTeamNumber();
+	if ( iTargetTeam < FIRST_GAME_TEAM )
+		iTargetTeam = GetAutoTeam();
+
+	if ( iTargetTeam < FIRST_GAME_TEAM )
+	{
+		Warning( "CTFPlayer::%s - cannot take role: no team has an open slot (sixes_max_per_team).\n", __FUNCTION__ );
+		ClientPrint( this, HUD_PRINTCENTER, "Both teams are full right now - try again in a moment." );
+		return false;
+	}
+
+	// The slot must be free on the target team before anything is committed.
+	if ( TFGameRules()->SixesGetRoleSlotOccupant( iTargetTeam, iRole ) != SIXES_ROLE_SLOT_EMPTY )
+	{
+		Warning( "CTFPlayer::%s - that role is already taken by another player.\n", __FUNCTION__ );
+		ClientPrint( this, HUD_PRINTCENTER, "That role slot is already taken on your team." );
+		return false;
+	}
+
+	// A team change (if any) must land and verify before the occupancy commit.
+	// ChangeTeam's Sixes hook releases slots this player held, which is exactly
+	// what we want when moving between teams; same-team role swaps are covered by
+	// the explicit old-slot clear below.
+	if ( GetTeamNumber() != iTargetTeam )
+	{
+		ChangeTeam( iTargetTeam, true, false );
+
+		if ( GetTeamNumber() != iTargetTeam )
+		{
+			Warning( "CTFPlayer::%s - team change to %d was refused; role not assigned.\n", __FUNCTION__, iTargetTeam );
+			ClientPrint( this, HUD_PRINTCENTER, "Could not move you to that team; role not assigned." );
+			return false;
+		}
+	}
+
+	int nEntIndex = entindex();
+
+	// Commit the new occupancy...
+	TFGameRules()->SixesSetRoleSlotOccupant( iTargetTeam, iRole, nEntIndex );
+
+	// ...then drop the slot we replaced. Only clears our own exact entry; a no-op
+	// when ChangeTeam's release hook already freed it (cross-team moves).
+	if ( bHeldSlot && ! ( iOldTeam == iTargetTeam && iOldRole == iRole ) )
+	{
+		if ( TFGameRules()->SixesGetRoleSlotOccupant( iOldTeam, iOldRole ) == nEntIndex )
+			TFGameRules()->SixesSetRoleSlotOccupant( iOldTeam, iOldRole, SIXES_ROLE_SLOT_EMPTY );
+	}
+
+	// Apply the matching class exactly like the canonical joinclass path does.
+	SetDesiredPlayerClassIndex( SixesRoles_ClassForRole( iRole ) );
+
+	IGameEvent *pEvent = gameeventmanager->CreateEvent( "player_changeclass" );
+	if ( pEvent )
+	{
+		pEvent->SetInt( "userid", GetUserID() );
+		pEvent->SetInt( "class", SixesRoles_ClassForRole( iRole ) );
+		gameeventmanager->FireEvent( pEvent );
+	}
+
+	if ( !IsAlive() && GetTeamNumber() >= FIRST_GAME_TEAM )
+		ForceRespawn();
+
+	Warning( "CTFPlayer::%s - assigned role '%d' to %s.\n", __FUNCTION__, iRole, GetPlayerName() );
+	return true;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Sixes live-verification helper (Patch #3). Lets the server operator
+//          (listen-server console / config file) issue real client commands against
+//          the connected player, so gate and slot behaviour can be observed through
+//          the exact dispatcher path a normal request takes - without typing into
+//          the game window or needing rcon. Dev tool only: remove once live
+//          verification passes.
+//
+//          subcommands:
+//            dump                      - print gate state + role-slot occupancy
+//            assign <role_id>          - issue sixes_select_role to the player
+//            jointeam <team>           - issue jointeam (blue/red/spectate)
+//            joinclass <class_name>    - issue joinclass (scout/soldier/...)
+//
+//          When invoked before any human client is connected (e.g. from
+//          listenserver.cfg at host startup), actions are deferred: they run once
+//          a player connects, staggered by SIXES_SELFTEST_STAGGER seconds so the
+//          dispatcher's per-command rate limits are respected. CTFGameRules::Think
+//          services the queue via SixesSelftestServicePending().
+//-----------------------------------------------------------------------------
+
+enum { SIXES_SELFTEST_QUEUE_CAP = 16 };
+
+struct SixesSelftestPendingAction
+{
+	char  m_szSub[ 32 ];
+	char  m_szArg[ 64 ];
+	float m_flDue;
+};
+
+static SixesSelftestPendingAction s_aSixesPending[ SIXES_SELFTEST_QUEUE_CAP ];
+static int    s_nSixesPendingCount = 0;
+
+const float SIXES_SELFTEST_FIRST_DELAY = 2.5f;
+const float SIXES_SELFTEST_STAGGER     = 3.0f;
+
+// First connected non-bot player (the host on a listen server), or NULL.
+static CBasePlayer *SixesSelftestFindTarget( void )
+{
+	for ( int i = 0; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer && pPlayer->IsConnected() && !pPlayer->IsBot() )
+			return pPlayer;
+	}
+	return NULL;
+}
+
+// Executes one subcommand immediately against pTarget. Assumes pTarget is non-NULL.
+static void SixesSelftestRun( CBasePlayer *pTarget, const char *pSub, const char *pArg )
+{
+	if ( FStrEq( pSub, "dump" ) )
+	{
+		Warning( "SixesSelftest - sixes_enabled=%d, sixes_max_per_team=%d.\n",
+			TFGameRules()->GetSixesEnabled() ? 1 : 0, TFGameRules()->GetSixesMaxPerTeam() );
+
+		int iClassIndex = -1;
+		CTFPlayer *pTFPlayer = ToTFPlayer( pTarget );
+		if ( pTFPlayer && pTFPlayer->GetPlayerClass() )
+			iClassIndex = pTFPlayer->GetPlayerClass()->GetClassIndex();
+
+		const char *pszTeamName = "unassigned/spectator";
+		switch ( pTarget->GetTeamNumber() )
+		{
+			case TF_TEAM_RED:  pszTeamName = "Red"; break;
+			case TF_TEAM_BLUE: pszTeamName = "Blue"; break;
+		}
+
+		Warning( "SixesSelftest - target %s: entindex=%d team=%d (%s) class=%d alive=%d.\n",
+			pTarget->GetPlayerName(), pTarget->entindex(), pTarget->GetTeamNumber(),
+			pszTeamName, iClassIndex, pTarget->IsAlive() ? 1 : 0 );
+
+		for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; iTeam++ )
+		{
+			char szBuf[ 512 ] = "";
+			int nOff = 0;
+			nOff += _snprintf( szBuf + nOff, sizeof( szBuf ) - nOff - 1, "%-4s slots:", ( iTeam == TF_TEAM_RED ) ? "RED" : "BLUE" );
+
+			for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; iRole++ )
+			{
+				int nOccupant = TFGameRules()->SixesGetRoleSlotOccupant( iTeam, iRole );
+				char szName[ 64 ] = "-";
+				if ( nOccupant != SIXES_ROLE_SLOT_EMPTY )
+				{
+					CBasePlayer *pOccupant = UTIL_PlayerByIndex( nOccupant );
+					if ( pOccupant )
+						_snprintf( szName, sizeof( szName ), "%s", pOccupant->GetPlayerName() );
+				}
+				nOff += _snprintf( szBuf + nOff, sizeof( szBuf ) - nOff - 1, " %s=%s", g_aSixesRoles[ iRole ].m_pszId, szName );
+			}
+
+			Warning( "SixesSelftest - %s\n", szBuf );
+		}
+		return;
+	}
+
+	if ( FStrEq( pSub, "assign" ) && *pArg )
+	{
+		engine->ClientCommand( pTarget->edict(), "sixes_select_role %s\n", pArg );
+		return;
+	}
+
+	if ( FStrEq( pSub, "jointeam" ) && *pArg )
+	{
+		engine->ClientCommand( pTarget->edict(), "jointeam %s\n", pArg );
+		return;
+	}
+
+	if ( FStrEq( pSub, "joinclass" ) && *pArg )
+	{
+		engine->ClientCommand( pTarget->edict(), "joinclass %s\n", pArg );
+		return;
+	}
+}
+
+// Queue an action for later execution (no player connected yet). Spacing between
+// runs is enforced at service time, not here.
+void SixesSelftestEnqueue( const char *pSub, const char *pArg )
+{
+	if ( s_nSixesPendingCount >= SIXES_SELFTEST_QUEUE_CAP )
+	{
+		Warning( "sixes_selftest - queue full (%d actions pending), dropping '%s'.\n", s_nSixesPendingCount, pSub );
+		return;
+	}
+
+	SixesSelftestPendingAction *pAction = &s_aSixesPending[ s_nSixesPendingCount ];
+	V_strncpy( pAction->m_szSub, pSub, sizeof( pAction->m_szSub ) );
+	if ( pArg && *pArg )
+		V_strncpy( pAction->m_szArg, pArg, sizeof( pAction->m_szArg ) );
+	else
+		pAction->m_szArg[ 0 ] = '\0';
+
+	pAction->m_flDue = gpGlobals->curtime + SIXES_SELFTEST_FIRST_DELAY + (float)s_nSixesPendingCount * SIXES_SELFTEST_STAGGER;
+	++s_nSixesPendingCount;
+
+	Warning( "sixes_selftest - queued '%s %s' (%d pending, no player connected yet).\n", pSub, pArg ? pArg : "", s_nSixesPendingCount );
+}
+
+// Service one due deferred action per call. Called from CTFGameRules::Think().
+void SixesSelftestServicePending( void )
+{
+	if ( s_nSixesPendingCount <= 0 )
+		return;
+
+	CBasePlayer *pTarget = SixesSelftestFindTarget();
+	if ( !pTarget )
+		return;
+
+	for ( int i = 0; i < s_nSixesPendingCount; i++ )
+	{
+		if ( gpGlobals->curtime < s_aSixesPending[ i ].m_flDue )
+			continue;
+
+		SixesSelftestRun( pTarget, s_aSixesPending[ i ].m_szSub, s_aSixesPending[ i ].m_szArg );
+
+		// Shift the queue down and re-stagger what remains so successive runs stay
+		// at least SIXES_SELFTEST_STAGGER seconds apart (respects dispatcher rate limits).
+		for ( int j = i; j < s_nSixesPendingCount - 1; j++ )
+		{
+			s_aSixesPending[ j ] = s_aSixesPending[ j + 1 ];
+		}
+		--s_nSixesPendingCount;
+
+		float fFloor = gpGlobals->curtime + SIXES_SELFTEST_STAGGER;
+		for ( int j = 0; j < s_nSixesPendingCount; j++ )
+			if ( s_aSixesPending[ j ].m_flDue < fFloor )
+				s_aSixesPending[ j ].m_flDue = fFloor;
+
+		break;
+	}
+}
+
+CON_COMMAND_F( sixes_selftest, "Sixes: issue client-side commands to verify the role-system gates (dev helper).", FCVAR_GAMEDLL )
+{
+	if ( !TFGameRules() )
+		return;
+
+	// Reject arguments carrying whitespace or quote/backslash so they cannot smuggle
+	// extra tokens into the command we issue.
+	for ( int i = 1; i < args.ArgC(); i++ )
+	{
+		const char *p = args[ i ];
+		while ( *p )
+		{
+			if ( (unsigned char)*p <= ' ' || *p == '"' || *p == '\\' )
+			{
+				Warning( "sixes_selftest - argument '%s' contains invalid characters.\n", args[ i ] );
+				return;
+			}
+			p++;
+		}
+	}
+
+	CBasePlayer *pTarget = SixesSelftestFindTarget();
+	const char *pSub = ( args.ArgC() >= 2 ) ? args[ 1 ] : "";
+
+	if ( pTarget )
+	{
+		SixesSelftestRun( pTarget, pSub, ( args.ArgC() >= 3 ) ? args[ 2 ] : "" );
+
+		if ( !FStrEq( pSub, "dump" ) && !FStrEq( pSub, "assign" ) && !FStrEq( pSub, "jointeam" ) && !FStrEq( pSub, "joinclass" ) )
+			Warning( "sixes_selftest - unknown or incomplete subcommand '%s' (dump | assign <role> | jointeam <team> | joinclass <class>).\n", pSub );
+		return;
+	}
+
+	if ( args.ArgC() >= 2 )
+	{
+		SixesSelftestEnqueue( args[ 1 ], ( args.ArgC() >= 3 ) ? args[ 2 ] : "" );
+		return;
+	}
+
+	Warning( "sixes_selftest - no connected human player and nothing to queue.\n" );
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
@@ -6612,6 +6929,12 @@ void CTFPlayer::ForceChangeTeam( int iTeamNum, bool bFullTeamSwitch )
 
 	DropFlag();
 
+	// Sixes: any team change finalizes here; release role slots this player held.
+	// Unconditional on purpose - covers voluntary leaves, autobalance swaps and
+	// forced changes (this function bypasses CTFPlayer::ChangeTeam entirely).
+	if ( TFGameRules() )
+		TFGameRules()->SixesReleasePlayerRoleSlots( this );
+
 	// Don't modify living players in any way
 }
 
@@ -6760,6 +7083,10 @@ void CTFPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent, bool bAu
 	m_Shared.RemoveAllCond();
 	DuelMiniGame_NotifyPlayerChangedTeam( this, iTeamNum, false );
 
+	// Sixes: release any role slot this player held (voluntary leave, autobalance
+	// or otherwise). No-op when the player holds no slot; safe while disabled.
+	if ( TFGameRules() )
+		TFGameRules()->SixesReleasePlayerRoleSlots( this );
 }
 
 //-----------------------------------------------------------------------------
@@ -7383,6 +7710,13 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	else
 #endif
 
+	// Sixes: role selection (server-authoritative; see CTFPlayer::SixesTrySelectRole).
+	if ( FStrEq( pcmd, "sixes_select_role" ) )
+	{
+		SixesTrySelectRole( args.ArgC() >= 2 ? args[1] : "" );
+		return true;
+	}
+
 	if ( FStrEq( pcmd, "jointeam" ) )
 	{
 		// don't let them spam the server with changes
@@ -7390,6 +7724,27 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 			return true;
 
 		SetNextChangeTeamTime( gpGlobals->curtime + 2.0f );  // limit to one change every 2 secs
+
+		// Sixes: while the role system is enabled, clients without an assigned role slot
+		// may not pick teams - sixes_select_role is the only way in (design doc section 13.2).
+		// Spectators are the deliberate exception: they never occupy role slots and this
+		// doubles as the role lobby's escape hatch for players who choose not to play yet.
+		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+		{
+			bool bSpectateRequest = ( args.ArgC() >= 2 ) &&
+				( strcmp( args[ 1 ], "spectate" ) == 0 || strcmp( args[ 1 ], "spectatearena" ) == 0 );
+
+			if ( !bSpectateRequest )
+			{
+				int iSlotTeam = -1;
+				int iSlotRole = -1;
+				if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iSlotTeam, iSlotRole ) )
+				{
+					Warning( "Blocked jointeam from %s: no Sixes role assigned.\n", GetPlayerName() );
+					return true;
+				}
+			}
+		}
 
 		if ( args.ArgC() >= 2 )
 		{
@@ -7454,6 +7809,19 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 			return true;
 
 		SetNextChangeClassTime( gpGlobals->curtime + 0.5 );  // limit to one change every 0.5 secs
+
+		// Sixes: while the role system is enabled, clients without an assigned role slot
+		// may not pick classes - sixes_select_role assigns the role's class atomically.
+		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() )
+		{
+			int iSlotTeam = -1;
+			int iSlotRole = -1;
+			if ( !TFGameRules()->SixesFindPlayerRoleSlot( this, iSlotTeam, iSlotRole ) )
+			{
+				Warning( "Blocked joinclass from %s: no Sixes role assigned.\n", GetPlayerName() );
+				return true;
+			}
+		}
 
 		if ( tf_arena_force_class.GetBool() == false )
 		{
@@ -8034,6 +8402,17 @@ bool CTFPlayer::ClientCommand( const CCommand &args )
 	}
 	else if ( FStrEq( pcmd, "team_ui_setup" ) )
 	{
+		// Sixes Patch #4: with the role system AND the lobby switch both enabled,
+		// joining players get the role lobby instead of the classic team doors.
+		// Everyone else keeps the vanilla path untouched (safety: a server running
+		// this mod without sixes_lobby behaves exactly like before).
+
+		if ( TFGameRules() && TFGameRules()->GetSixesEnabled() && TFGameRules()->GetSixesLobbyMode() )
+		{
+			ShowViewPortPanel( PANEL_SIXES_LOBBY );
+			return true;
+		}
+
 		bool bAutoTeam = ShouldForceAutoTeam();
 #ifdef TF_RAID_MODE
 		bAutoTeam |= TFGameRules()->IsBossBattleMode();
@@ -13401,6 +13780,12 @@ void CTFPlayer::TeamFortress_ClientDisconnected( void )
 
 	TFGameRules()->RemovePlayerFromQueue( this );
 	TFGameRules()->PlayerHistory_AddPlayer( this );
+
+	// Sixes: free any role slot this player held on disconnect. Stale entries that
+	// slip past this hook (e.g. game-over disconnect edges, see design doc 13.1 Q1-F2)
+	// are validated and self-cleared by the occupancy getters at next access.
+	if ( TFGameRules() )
+		TFGameRules()->SixesReleasePlayerRoleSlots( this );
 
 	DuelMiniGame_NotifyPlayerDisconnect( this );
 

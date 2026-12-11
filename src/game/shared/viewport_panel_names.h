@@ -32,6 +32,9 @@
 #define PANEL_BUYPRESET_EDIT	"buypreset_edit"
 #define PANEL_INTRO			"intro"
 
+// Sixes Patch #4: role lobby panel (replaces the team doors when sixes_lobby is on).
+#define PANEL_SIXES_LOBBY	"sixes_lobby"
+
 
 #define PANEL_COMMENTARY_MODELVIEWER	"commentary_modelviewer"
 

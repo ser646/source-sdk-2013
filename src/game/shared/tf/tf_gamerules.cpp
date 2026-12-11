@@ -17964,6 +17964,51 @@ bool CTFGameRules::SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam,
 	return false;
 }
 
+// Validate the full competitive roster independently of ready flags. This is
+// used both before the first start and when players ready up between rounds.
+bool CTFGameRules::SixesHasValidRoleRoster( void )
+{
+	for ( int iTeam = TF_TEAM_RED; iTeam <= TF_TEAM_BLUE; ++iTeam )
+	{
+		CTFTeam *pTeam = GetGlobalTFTeam( iTeam );
+		if ( !pTeam || pTeam->GetNumPlayers() != SIXES_ROLE_COUNT )
+			return false;
+
+		int nRoleUserIDs[ SIXES_ROLE_COUNT ];
+		for ( int iRole = 0; iRole < SIXES_ROLE_COUNT; ++iRole )
+		{
+			int nUserID = SixesGetRoleSlotOccupant( iTeam, iRole );
+			if ( nUserID == SIXES_ROLE_SLOT_EMPTY )
+				return false;
+
+			for ( int iPreviousRole = 0; iPreviousRole < iRole; ++iPreviousRole )
+			{
+				if ( nRoleUserIDs[ iPreviousRole ] == nUserID )
+					return false;
+			}
+			nRoleUserIDs[ iRole ] = nUserID;
+
+			bool bFoundPlayer = false;
+			for ( int iPlayer = 0; iPlayer < pTeam->GetNumPlayers(); ++iPlayer )
+			{
+				CTFPlayer *pRolePlayer = pTeam->GetPlayer( iPlayer );
+				if ( !pRolePlayer || pRolePlayer->GetUserID() != nUserID )
+					continue;
+
+				bFoundPlayer = true;
+				if ( pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
+					return false;
+				break;
+			}
+
+			if ( !bFoundPlayer )
+				return false;
+		}
+	}
+
+	return true;
+}
+
 void CTFGameRules::SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer )
 {
 	if ( !pPlayer )

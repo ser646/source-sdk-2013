@@ -32,6 +32,23 @@ Role Lobby opisany poniżej pozostaje otwarty i blokuje włączenie
 `sixes_enabled 1` w domyślnej konfiguracji. Nie należy traktować samych logów
 VGUI o Paint/Visible jako potwierdzenia, że panel faktycznie renderuje piksele.
 
+## Aktualizacja postępu — audyt 2026-12-11 (PR #18–19)
+
+- PR #18 / Patch #22: blokada wymuszonych zmian drużyny przez
+  `CTFPlayer::ForceChangeTeam()`; zabezpiecza ścieżkę serwerową/admina,
+  która omija `HandleCommand_JoinTeam()`.
+- PR #19 / Patch #23: Sixes wymaga dwunastu ludzi; bot nie może wybrać roli ani
+  zostać zaakceptowany w walidacji składu przed pierwszym startem i między rundami.
+
+Dodatkowo sprawdzono whitelistę `game/mod_tf/cfg/sixes_whitelist.txt` względem
+bieżącego ETF2L 6v6 Winter 2026 na whitelist.tf: ID 20077, wygenerowana
+2026-12-06. Ścieżka `mp_tournament_whitelist "cfg/sixes_whitelist.txt"` w
+`sixes_6v6.cfg` odpowiada lokalizacji pliku w `game/mod_tf/cfg`. Nie zmieniano
+listy przed porównaniem; jej pochodzenie i identyfikator są potwierdzone.
+
+PR #18–19 są Draft i wymagają kompilacji oraz testów w grze. Brak lokalnego builda
+i brak workflow runs pozostają bez zmian.
+
 ## Co jest gotowe i zweryfikowane
 
 - **Patch #1/#2/#3** (commitowane wcześniej): egzekwowanie lineupu 6v6 serwerowo

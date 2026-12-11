@@ -647,12 +647,11 @@ bool IsCreepWaveMode( void ) const;
 
 #ifdef GAME_DLL
 	// Sixes role-slot bookkeeping (server authoritative). Slots map
-	// [team][role] -> player entindex, or SIXES_ROLE_SLOT_EMPTY when free.
-	// Occupancy getters validate that a recorded entindex still points at a
-	// connected player on the expected team and self-clear stale entries, which
-	// also covers disconnect edges the engine may skip (design doc section 13.1).
+	// [team][role] -> server-assigned player userid, or SIXES_ROLE_SLOT_EMPTY.
+	// Userids avoid transferring ownership when the engine recycles an edict
+	// index after a disconnect that did not reach the normal release hook.
 	int				SixesGetRoleSlotOccupant( int iTeam, int iRole );
-	void			SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerEntIndex );
+	void				SixesSetRoleSlotOccupant( int iTeam, int iRole, int nPlayerUserID );
 	bool			SixesFindPlayerRoleSlot( CBasePlayer *pPlayer, int &iOutTeam, int &iOutRole );
 	void			SixesReleasePlayerRoleSlots( CBasePlayer *pPlayer );
 	// Republish the sixes_slot_map cvar only when its contents actually changed.

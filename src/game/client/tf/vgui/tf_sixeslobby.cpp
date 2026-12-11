@@ -275,9 +275,14 @@ void CTFSixesLobbyPanel::ShowPanel( bool bShow )
 		ClearButtonStates();
 
 		Update();
+		// Match the stock team/class/MOTD frames: Activate() raises the frame,
+		// focuses its controls and makes it visible on the active VGUI layer.
+		Activate();
 	}
-
-	SetVisible( bShow );
+	else
+	{
+		SetVisible( false );
+	}
 }
 
 //-----------------------------------------------------------------------------

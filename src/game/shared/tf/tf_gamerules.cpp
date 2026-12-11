@@ -3081,6 +3081,14 @@ void CTFGameRules::PlayerReadyStatus_UpdatePlayerState( CTFPlayer *pTFPlayer, bo
 	if ( GetRoundRestartTime() > 0.f && GetRoundRestartTime() <= gpGlobals->curtime + TOURNAMENT_NOCANCEL_TIME )
 		return;
 
+	// Sixes players cannot ready up until every role slot is occupied by
+	// the correct connected player and the role's required class is selected.
+	if ( bState && GetSixesEnabled() && !SixesHasValidRoleRoster() )
+	{
+		ClientPrint( pTFPlayer, HUD_PRINTCENTER, "Sixes requires a complete role lineup before readying up." );
+		return;
+	}
+
 	// Make sure we have enough to allow ready mode commands
 	if ( !PlayerReadyStatus_HaveMinPlayersToEnable() )
 		return;
@@ -21172,6 +21180,19 @@ void CTFGameRules::BetweenRounds_Think( void )
 {
 	if ( UsePlayerReadyStatusMode() )
 	{
+#ifdef GAME_DLL
+		// A disconnect or team change can invalidate the lineup after the round.
+		// Cancel any pending restart and clear old ready flags; replacement
+		// players must select a role before either team can ready up again.
+		if ( GetSixesEnabled() && !SixesHasValidRoleRoster() )
+		{
+			if ( m_flRestartRoundTime >= 0.f || PlayerReadyStatus_ShouldStartCountdown() )
+				PlayerReadyStatus_ResetState();
+			CheckRespawnWaves();
+			return;
+		}
+#endif
+
 		// Everyone is ready, or the drop-dead timer naturally ticked down to mp_tournament_readymode_countdown
 		bool bStartFinalCountdown = ( PlayerReadyStatus_ShouldStartCountdown() || ( m_flRestartRoundTime > 0 && (int)( m_flRestartRoundTime - gpGlobals->curtime ) == mp_tournament_readymode_countdown.GetInt() ) );
 

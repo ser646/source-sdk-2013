@@ -8112,11 +8112,12 @@ void CTFGameRules::Think()
 	}
 
 #ifdef GAME_DLL
+#ifdef _DEBUG
 	// Sixes dev helper: service deferred sixes_selftest actions queued before a
-	// player connected (queue lives in tf_player.cpp). Remove with the command once
-	// live verification of Patch #3 passes.
+	// player connected (queue lives in tf_player.cpp). This harness is debug-only.
 	extern void SixesSelftestServicePending( void );
 	SixesSelftestServicePending();
+#endif // _DEBUG
 
 	// Sixes Patch #4: keep the replicated slot map fresh so disconnects and other
 	// lazily freed slots stay visible in client UIs (setters already publish inline).

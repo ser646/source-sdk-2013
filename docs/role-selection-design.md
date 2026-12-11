@@ -343,6 +343,23 @@ Konfiguracja Sixes już włącza `mp_tournament 1` i `mp_tournament_readymode 1`
 To zabezpieczenie chroni przed przypadkową zmianą tych ustawień w trakcie
 uruchamiania serwera. Wymaga builda i testu z readymode=0 oraz trybem GC.
 
+## 9.6 Patch #22 — blokada wymuszonych zmian drużyny poza lobby
+
+Patch #18 zabezpieczał komendę klienta `jointeam`, ale audyt wykazał, że
+`CTFPlayer::ForceChangeTeam()` jest osobną ścieżką używaną przez serwerowe
+i administracyjne przeniesienia. Omija ona `HandleCommand_JoinTeam()`.
+
+Patch #22:
+- blokuje każdą rzeczywistą zmianę drużyny przez `ForceChangeTeam()`, gdy
+  `sixes_enabled` jest aktywne;
+- wymusza użycie lobby ról jako jedynej ścieżki zmiany strony i rezerwacji slotu;
+- pozostawia kontrolowaną ścieżkę `SixesTrySelectRole() → ChangeTeam()`
+  nietkniętą.
+
+Wymagany test: administracyjne/wymuszone przeniesienie gracza w PREGAME,
+BETWEEN_RNDS i podczas rundy; zwykły wybór roli nadal powinien pozwalać na
+zmianę strony, jeśli wybrana rola jest wolna.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

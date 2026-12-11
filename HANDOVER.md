@@ -29,8 +29,9 @@ Panel istnieje logicznie i się „maluje", ale **na ekranie go nie widać**:
   `DrawFilledRect` na ISurface — **zero pikseli panelu na screenie** (zrzuty ekranu).
 
 Hipotezy do sprawdzenia:
-1. Panel jest podpięty do drzewa vgui, ale rysowany przez surface odrywanego
-   przed kompozycją klatki (TF2 hinty / MOTD blackboard przejmują warstwę renderu).
+1. Panel był zwykłym child-frame viewportu, a nie popupem. Stockowy `CTFClassMenu`
+   jawnie wywołuje `MakePopup()`; Patch #10 przenosi lobby na tę samą warstwę
+   popup. To jest hipoteza do potwierdzenia zrzutem ekranu, nie uznany jeszcze fix.
 2. Rodzic panelu (viewport) ma stan, w którym jego descendants są wykluczone z
    kompozytowania, mimo że `Paint()` się woła.
 

@@ -14172,7 +14172,7 @@ bool CTFGameRules::BHavePlayers( void )
 	{
 		if ( !s_bWarnedSixesReadymodeDisabled )
 		{
-			Warning( "Sixes is enabled but tournament ready mode is disabled; refusing to start until readymode is enabled.\\n" );
+			Warning( "Sixes is enabled but tournament ready mode is disabled; refusing to start until readymode is enabled.\n" );
 			s_bWarnedSixesReadymodeDisabled = true;
 		}
 		return false;

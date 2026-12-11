@@ -7031,6 +7031,17 @@ void CTFPlayer::ForceChangeTeam( int iTeamNum, bool bFullTeamSwitch )
 	if ( !TFGameRules()->IsCommunityGameMode() )
 		iNewTeam = TFGameRules()->GetTeamAssignmentOverride( this, iNewTeam );
 
+	// ForceChangeTeam() is used by server-side/admin paths and bypasses the
+	// client jointeam handler. In Sixes, role selection owns team assignment;
+	// forced moves would otherwise leave a player without a matching role slot.
+	if ( TFGameRules()->GetSixesEnabled() && iNewTeam != GetTeamNumber() )
+	{
+		Warning( "Blocked forced team change for %s in Sixes (requested team %d). Use the role lobby.\\n",
+			GetPlayerName(), iNewTeam );
+		ClientPrint( this, HUD_PRINTCENTER, "Team changes in Sixes must be made through the role lobby." );
+		return;
+	}
+
 	int iOldTeam = GetTeamNumber();
 
 	// if this is our current team, just abort

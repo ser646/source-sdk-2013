@@ -287,6 +287,26 @@ Patch #16 ponownie sprawdza klasę końcową bezpośrednio przed jej zapisaniem.
 Nadal potrzebny jest audyt innych bezpośrednich wywołań
 `SetDesiredPlayerClassIndex()` oraz kompilacja i testy live.
 
+## 9.3 Patch #17 — walidacja składu przy ready-up między rundami
+
+Audyt `BetweenRounds_Think()` wykazał, że standardowy ready-up uruchamiał
+odliczanie bez ponownego sprawdzenia sześciu slotów ról. Sam limit sześciu
+graczy i liczba gotowych osób nie gwarantują kompletnego składu po disconnect
+lub zmianie drużyny.
+
+Patch #17 dodaje wspólny walidator pełnego składu:
+- obie drużyny muszą mieć dokładnie sześciu graczy;
+- wszystkie sześć slotów musi wskazywać różne, podłączone osoby z właściwej drużyny;
+- każda osoba musi mieć klasę wymaganą przez przypisaną rolę.
+
+W trybie Sixes gracz nie może ustawić ready przy niekompletnym składzie.
+Jeżeli skład stanie się nieprawidłowy w trakcie odliczania między rundami,
+odliczanie i stare flagi ready są resetowane. Po uzupełnieniu roli obie drużyny
+muszą ponownie przejść ready-up.
+
+To jest kontrola serwerowa; wymaga kompilacji oraz testu disconnect/reconnect
+i zmiany roli między rundami.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

@@ -324,6 +324,23 @@ Patch #18:
 Wymagany test: próba `jointeam` i `spectate` w trakcie rundy, a następnie
 zmiana drużyny w przerwie i ponowne kompletowanie ról.
 
+## 9.5 Patch #21 — fail-closed bez turniejowego ready-up
+
+Audyt wykazał, że bramka pierwszego startu była aktywna tylko wtedy, gdy
+`UsePlayerReadyStatusMode()` zwracało true. Wyłączenie `mp_tournament_readymode`
+mogło więc ominąć bramkę Sixes i przywrócić vanilla start po dołączeniu pierwszego
+gracza. Dodatkowo ścieżka GC-managed match zwracała wynik przed kontrolą ról.
+
+Patch #21:
+- odmawia startu Sixes w PREGAME, gdy tournament ready mode jest wyłączony;
+- loguje przyczynę tylko raz, aż ready mode zostanie przywrócony;
+- nie pozwala GC-managed match shortcut ominąć bramki, gdy `sixes_enabled` jest
+  aktywne.
+
+Konfiguracja Sixes już włącza `mp_tournament 1` i `mp_tournament_readymode 1`.
+To zabezpieczenie chroni przed przypadkową zmianą tych ustawień w trakcie
+uruchamiania serwera. Wymaga builda i testu z readymode=0 oraz trybem GC.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

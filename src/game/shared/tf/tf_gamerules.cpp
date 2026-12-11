@@ -14172,6 +14172,7 @@ bool CTFGameRules::BHavePlayers( void )
 	// Sixes must never fall back to vanilla "any player can start" behavior.
 	// The complete role roster and team ready-up are mandatory; if an operator
 	// disables tournament ready mode, fail closed until it is restored.
+#ifdef GAME_DLL
 	static bool s_bWarnedSixesReadymodeDisabled = false;
 	if ( GetSixesEnabled() && State_Get() == GR_STATE_PREGAME && !UsePlayerReadyStatusMode() )
 	{
@@ -14191,6 +14192,9 @@ bool CTFGameRules::BHavePlayers( void )
 	// Sixes initial start gate: the base PREGAME state normally starts as soon
 	// as BHavePlayers() is true. In Sixes ready mode, require all twelve role
 	// slots and both teams ready, then run the configured final countdown.
+#endif // GAME_DLL
+
+#ifdef GAME_DLL
 	if ( GetSixesEnabled() && UsePlayerReadyStatusMode() && State_Get() == GR_STATE_PREGAME )
 	{
 		bool bFullRoleRoster = true;
@@ -14274,6 +14278,8 @@ bool CTFGameRules::BHavePlayers( void )
 
 		return false;
 	}
+
+#endif // GAME_DLL
 
 	if ( IsInArenaMode() )
 	{

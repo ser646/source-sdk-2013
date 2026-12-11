@@ -254,7 +254,14 @@ void CTFSixesLobbyPanel::Update( void )
 	{
 		int nTeam = pLocal->GetTeamNumber();
 		if ( nTeam == TF_TEAM_RED || nTeam == TF_TEAM_BLUE )
-			ShowPanel( false );
+		{
+			// Close through the viewport so its active/previous-panel bookkeeping
+			// is updated as well as this frame's visibility.
+			if ( m_pViewPort )
+				m_pViewPort->ShowPanel( this, false );
+			else
+				ShowPanel( false );
+		}
 	}
 }
 
@@ -298,7 +305,10 @@ void CTFSixesLobbyPanel::OnCommand( const char *command )
 
 	if ( Q_stricmp( command, "vguicancel" ) == 0 )
 	{
-		ShowPanel( false );
+		if ( m_pViewPort )
+			m_pViewPort->ShowPanel( this, false );
+		else
+			ShowPanel( false );
 		return;
 	}
 
@@ -311,7 +321,10 @@ void CTFSixesLobbyPanel::OnCommand( const char *command )
 	if ( Q_stricmp( command, "sixes_lobby_spectate" ) == 0 )
 	{
 		engine->ClientCmd( "jointeam spectate" );
-		ShowPanel( false );
+		if ( m_pViewPort )
+			m_pViewPort->ShowPanel( this, false );
+		else
+			ShowPanel( false );
 		return;
 	}
 

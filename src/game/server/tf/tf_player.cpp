@@ -6322,6 +6322,15 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 		return false;
 	}
 
+	// Role slots are a pregame/between-rounds roster lock, not a mid-round
+	// class/team switching mechanism. Reject forged client requests while a
+	// round is live, in its freeze time, or after the match has ended.
+	if ( TFGameRules()->State_Get() != GR_STATE_PREGAME && TFGameRules()->State_Get() != GR_STATE_BETWEEN_RNDS )
+	{
+		ClientPrint( this, HUD_PRINTCENTER, "Role changes are locked once the round has started." );
+		return false;
+	}
+
 	int iRole = SixesRoles_FindRoleById( pRoleId );
 	if ( !SixesRoles_IsValidRole( iRole ) )
 	{

@@ -6836,6 +6836,19 @@ void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
 	// Some game modes will overrule our player-based logic
 	iTeam = TFGameRules()->GetTeamAssignmentOverride( this, iTeam );
 
+	// Sixes locks a player's team for the duration of a live round. Leaving
+	// for spectator or switching sides would invalidate the role roster and
+	// must not be a client-command escape hatch.
+	if ( TFGameRules()->GetSixesEnabled() &&
+		GetTeamNumber() >= FIRST_GAME_TEAM &&
+		iTeam != GetTeamNumber() &&
+		TFGameRules()->State_Get() != GR_STATE_PREGAME &&
+		TFGameRules()->State_Get() != GR_STATE_BETWEEN_RNDS )
+	{
+		ClientPrint( this, HUD_PRINTCENTER, "Team changes are locked during a Sixes round." );
+		return;
+	}
+
 	if ( iTeam == TEAM_SPECTATOR || ( TFGameRules()->IsInArenaMode() && tf_arena_use_queue.GetBool() && GetTeamNumber() <= LAST_SHARED_TEAM ) )
 	{
 		// Prevent this is the cvar is set

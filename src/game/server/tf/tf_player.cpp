@@ -6360,6 +6360,7 @@ bool CTFPlayer::SixesTrySelectRole( const char *pRoleId )
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _DEBUG // Sixes live-verification harness is not part of release builds.
 // Purpose: Sixes live-verification helper (Patch #3). Lets the server operator
 //          (listen-server console / config file) issue real client commands against
 //          the connected player, so gate and slot behaviour can be observed through
@@ -6582,6 +6583,8 @@ CON_COMMAND_F( sixes_selftest, "Sixes: issue client-side commands to verify the 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+#endif // _DEBUG
+
 void CTFPlayer::HandleCommand_JoinTeam( const char *pTeamName )
 {
 	if ( TFGameRules()->State_Get() == GR_STATE_GAME_OVER )

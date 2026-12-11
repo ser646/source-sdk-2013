@@ -360,6 +360,21 @@ Wymagany test: administracyjne/wymuszone przeniesienie gracza w PREGAME,
 BETWEEN_RNDS i podczas rundy; zwykły wybór roli nadal powinien pozwalać na
 zmianę strony, jeśli wybrana rola jest wolna.
 
+## 9.7 Patch #23 — wyłącznie ludzki skład 6v6
+
+Sixes jest trybem competitive dla dwunastu graczy. Bez dodatkowej kontroli bot
+mógłby zostać przydzielony do slotu przez ścieżkę serwerową, a sama walidacja
+sprawdzała tylko userid, drużynę i klasę.
+
+Patch #23:
+- odrzuca próbę wyboru roli przez bota;
+- odrzuca boty podczas walidacji pełnego składu między rundami;
+- odrzuca boty również w bramce pierwszego startu.
+
+W ten sposób bot nie może zastąpić człowieka i sprawić, że skład 6v6 zostanie
+uznany za kompletny. Wymagany test: dodanie bota do drużyny i próba uruchomienia
+meczu z jednym botem zamiast człowieka.
+
 ## 10. Otwarte pytania (do domknięcia przed odpowiednim patchem)
 
 | # | Pytanie | kiedy potrzebne |

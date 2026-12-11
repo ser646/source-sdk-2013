@@ -677,7 +677,8 @@ void CHudTournament::SetVisible( bool state )
 			}
 		}
 
-		if ( TeamplayRoundBasedRules() && !TeamplayRoundBasedRules()->IsInPreMatch() )
+		bool bSixesPregameReadyMode = TFGameRules() && TFGameRules()->GetSixesEnabled() && TFGameRules()->UsePlayerReadyStatusMode() && TFGameRules()->State_Get() == GR_STATE_PREGAME;
+		if ( TeamplayRoundBasedRules() && !TeamplayRoundBasedRules()->IsInPreMatch() && !bSixesPregameReadyMode )
 			return;
 	}
 

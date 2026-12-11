@@ -18034,7 +18034,8 @@ bool CTFGameRules::SixesHasValidRoleRoster( void )
 					continue;
 
 				bFoundPlayer = true;
-				if ( pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
+				if ( pRolePlayer->IsBot() ||
+					pRolePlayer->GetDesiredPlayerClassIndex() != SixesRoles_ClassForRole( iRole ) )
 					return false;
 				break;
 			}

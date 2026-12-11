@@ -1088,7 +1088,7 @@ private:
 
 	Vector2D	m_vecPlayerPositions[MAX_PLAYERS_ARRAY_SAFE];
 
-	// Sixes role slot occupancy: [team][role] -> player entindex, or
+	// Sixes role slot occupancy: [team][role] -> server-assigned player userid, or
 	// SIXES_ROLE_SLOT_EMPTY when free. Reset on every map load (see constructor).
 	int			m_aSixesRoleSlots[ TF_TEAM_COUNT ][ SIXES_ROLE_COUNT ];
 

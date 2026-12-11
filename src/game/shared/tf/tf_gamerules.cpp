@@ -18109,6 +18109,12 @@ bool CTFGameRules::ShouldBalanceTeams( void )
 	if ( GetMatchGroupDescription( GetCurrentMatchGroup() ) )
 		return false;
 
+	// Sixes role slots are team-specific. Automatic balancing would move a
+	// player outside their assigned role team and silently invalidate the
+	// competitive lineup, so team composition is changed only through the lobby.
+	if ( GetSixesEnabled() )
+		return false;
+
 	bool bDisableBalancing = false;
 
 	if ( IsPVEModeActive() || bDisableBalancing )

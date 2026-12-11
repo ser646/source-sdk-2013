@@ -14160,6 +14160,11 @@ bool CTFGameRules::BHavePlayers( void )
 	CMatchInfo *pInfo = GTFGCClientSystem()->GetMatch();
 	if ( pInfo )
 	{
+		// Sixes role selection is deliberately unsupported for GC-managed
+		// matches. Do not let the GC shortcut bypass the Sixes roster gate.
+		if ( GetSixesEnabled() )
+			return false;
+
 		// When we have a match, we start reporting we're active as soon as the first person loads, and never stop.
 		return pInfo->m_bFirstPersonActive;
 	}

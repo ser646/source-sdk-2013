@@ -21,6 +21,7 @@ funkcje. Aktualny łańcuch po wcześniejszych PR #9/#10:
   zmiany drużyny w aktywnej rundzie są blokowane, a autobalans wyłączony w Sixes.
 - PR #16 / Patch #20: druga rola Scouta ma kanoniczną nazwę **Pocket Scout**
   i identyfikator `pocket_scout`; stare `combo_scout` pozostaje aliasem.
+- PR #17 / Patch #21: bramka pierwszego startu fail-closed, jeśli tournament ready mode jest wyłączony; GC shortcut nie omija wymagań, a walidacja slotów jest ograniczona do `GAME_DLL`.
 
 PR #15 został zamknięty jako nieaktualna gałąź po aktualizacji PR #14; jego zmiany
 zostały przeniesione na aktualną bazę do PR #16.

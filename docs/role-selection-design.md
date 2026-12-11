@@ -304,12 +304,12 @@ Patch #3 dodać minimalny, kontrolowany test-command (tylko do zbudowania harnes
 |---|---|---|
 | Q1-F1 | Główny hook rozłączenia gracza w TF to `CTFPlayer::TeamFortress_ClientDisconnected()` — wołane per gracz z `CTFGameRules::ClientDisconnected( edict_t * )`. To tu zwalniamy slot. | `tf_player.cpp:13391-13447`; wywołanie: `tf_gamerules.cpp:13290` (definicja), `:13387` (wołanie) |
 | Q1-F2 | **Krawędź:** komentarz w `tf_gc_server.cpp:1419-1420` mówi, że kod disconnect-ów NIE jest wołany z gamerules/player gdy stan == `GR_STATE_GAME_OVER` (patrz `CServerGameClients::ClientDisconnect`). Zależne od tego są ścieżki czyszczenia (np. kolejka arena). | `tf_gc_server.cpp:1408-1420` |
-| Q1-F3 | W tej wersji silnika nie ma „reconnect-u z przywróceniem stanu” — nowe połączenie = nowa encja/`entindex`. Stare wpisy tablicy obsadzenia wygasają samoistnie, jeśli walidujemy je przez `UTIL_PlayerByIndex` + `IsConnected()` (kanoniczny wzorzec używany w całym serwerowym kodzie TF, np. `tf_player.cpp:6131`, `tf_gamestats.cpp:1448`). | wzorce w kodbase |
+| Q1-F3 | Nowe połączenie otrzymuje nowy serwerowy `userid`, nawet jeśli silnik ponownie wykorzysta ten sam `entindex`. Dlatego tablica slotów przechowuje `userid`, a getter rozwiązuje go do aktualnego gracza i sprawdza `IsConnected()` oraz drużynę. Dzięki temu pominięty hook disconnect nie może przekazać roli następnej osobie zajmującej ten sam slot encji. | `SixesGetRoleSlotOccupant` w `tf_gamerules.cpp` |
 | Q1-F4 | Druga droga zwalniania slotu: gdy gracz dobrowolnie opuszcza drużynę grywalną (`TEAM_SPECTATOR`/`UNASSIGNED`) — hook na końcu `CTFPlayer::ChangeTeam`, po `BaseClass::ChangeTeam(...)` (liczba graczy w drużynie jest już zaktualizowana — dowód: identyczny wzorzec odczytu `GetTeamNumber()` tuż po `ChangeTeam` w `tf_player.cpp:7420-7421`). `ChangeTeam` ma wiele wczesnych powrotów (zła drużyna, duch, coaching, ta sama drużyna) — na tych ścieżkach numer drużyny się nie zmienia, więc brak zwolnienia jest poprawny. | `tf_player.cpp:6635-6763` |
 
 **Wniosek dla Patch #3:** slot zwalniamy w trzech punktach: (1) `TeamFortress_ClientDisconnected`,
 (2) dobrowolna zmiana drużyny poza RED/BLU w `ChangeTeam`, (3) samoleczenie — każda odczytana pozycja
-slotu przechodzi walidację `entindex → IsConnected()`, więc wpisy po krawędzi Q1-F2 wygasają same.
+slotu przechodzi walidację `userid → połączony gracz → drużyna`, więc wpisy po krawędzi Q1-F2 wygasają bez ryzyka przejęcia slotu przez ponownie użyty `entindex`.
 Osobny „sweep co tik” jest zbędny (koszt/bezpieczeństwo).
 
 ### 13.2 Audyt ścieżek `jointeam`/`joinclass` — gdzie legalna jest blokada

@@ -58,6 +58,7 @@
 #include "tf_quest_map_utils.h"
 #include "tf_matchmaking_dashboard.h"
 #include "tf_pvp_rank_panel.h"
+#include "tf_sixes_match_dialog.h"
 
 #include "econ_paintkit.h"
 #include "ienginevgui.h"
@@ -154,6 +155,9 @@ CHudMainMenuOverride::CHudMainMenuOverride( IViewPort *pViewPort ) : BaseClass( 
 	m_pDisconnectButton = NULL;
 	m_pBackToReplaysButton = NULL;
 	m_pStoreHasNewItemsImage = NULL;
+
+	m_pSixesButton = NULL;
+	m_pSixesDialog = NULL;
 
 	m_nLastMOTDRequestAt = 0;
 	m_nLastMOTDRequestLanguage = k_Lang_English;
@@ -265,6 +269,12 @@ CHudMainMenuOverride::~CHudMainMenuOverride( void )
 	{
 		m_pButtonKV->deleteThis();
 		m_pButtonKV = NULL;
+	}
+
+	if ( m_pSixesDialog )
+	{
+		delete m_pSixesDialog;
+		m_pSixesDialog = NULL;
 	}
 
 	// Stop Animation Sequences
@@ -639,6 +649,7 @@ void CHudMainMenuOverride::ApplySchemeSettings( IScheme *scheme )
 
 	RemoveAllMenuEntries();
 	LoadMenuEntries();
+	CreateSixesMenuEntry();
 
 	UpdateNotifications();
 	UpdatePromotionalCodes();
@@ -866,6 +877,46 @@ void CHudMainMenuOverride::LoadMenuEntries( void )
 
 		OnUpdateMenu();
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Adds the Sixes button to the main menu (code-built panel hierarchy,
+//          same shape as the res-defined entries: a panel with a "SubButton").
+//-----------------------------------------------------------------------------
+void CHudMainMenuOverride::CreateSixesMenuEntry( void )
+{
+	if ( m_pSixesButton )
+	{
+		return;
+	}
+
+	vgui::EditablePanel *pPanel = new vgui::EditablePanel( this, "SixesModule" );
+	pPanel->SetSize( 320, 45 );
+
+	m_pSixesButton = new CExImageButton( pPanel, "SubButton", "SIXES - Znajdz mecz", this, "sixes_findmatch" );
+	m_pSixesButton->SetPos( 0, 0 );
+	m_pSixesButton->SetSize( 320, 45 );
+	m_pSixesButton->SetMouseInputEnabled( true );
+
+	// Same styling path as res-defined entries: button_kv gets applied to the
+	// panel and cascades into the "SubButton" child (which must exist already).
+	if ( m_pButtonKV )
+	{
+		pPanel->ApplySettings( m_pButtonKV );
+	}
+
+	int iIdx = m_pMMButtonEntries.AddToTail();
+	m_pMMButtonEntries[iIdx].pPanel = pPanel;
+	m_pMMButtonEntries[iIdx].bOnlyInGame = false;
+	m_pMMButtonEntries[iIdx].bOnlyInReplay = false;
+	m_pMMButtonEntries[iIdx].bOnlyAtMenu = true;
+	m_pMMButtonEntries[iIdx].bIsVisible = true;
+	m_pMMButtonEntries[iIdx].bOnlyVREnabled = false;
+	m_pMMButtonEntries[iIdx].iStyle = MMBS_NORMAL;
+	m_pMMButtonEntries[iIdx].pszImage = NULL;
+	m_pMMButtonEntries[iIdx].pszTooltip = NULL;
+
+	OnUpdateMenu();
 }
 
 //-----------------------------------------------------------------------------
@@ -1811,6 +1862,17 @@ void CHudMainMenuOverride::UpdateRankPanelVisibility()
 void CHudMainMenuOverride::OnCommand( const char *command )
 {
 	C_CTFGameStats::ImmediateWriteInterfaceEvent( "on_command(main_menu_override)", command );
+
+	if ( !Q_stricmp( command, "sixes_findmatch" ) )
+	{
+		if ( !m_pSixesDialog )
+		{
+			m_pSixesDialog = new CSixesMatchDialog( this );
+		}
+		m_pSixesDialog->SetVisible( true );
+		m_pSixesDialog->MoveToFront();
+		return;
+	}
 
 	if ( Q_strnicmp( command, "soundentry", 10 ) == 0 )
 	{

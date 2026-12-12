@@ -36,6 +36,7 @@ using namespace vgui;
 using namespace GCSDK;
 
 class CExButton;
+class CSixesMatchDialog;
 class HTML;
 class CSaxxyAwardsPanel;
 class CTFStreamListPanel;
@@ -97,6 +98,7 @@ public:
 	void OnKeyCodePressed( KeyCode code );
 
 	void		 LoadMenuEntries( void );
+	void		 CreateSixesMenuEntry( void );
 	void		 RemoveAllMenuEntries( void );
 	virtual void FireGameEvent( IGameEvent *event );
 
@@ -203,6 +205,9 @@ private:
 	CExButton				*m_pBackToReplaysButton;
 	ImagePanel				*m_pStoreHasNewItemsImage;
 	CExButton				*m_pStoreButton;
+
+	CExButton				*m_pSixesButton;
+	CSixesMatchDialog		*m_pSixesDialog;
 
 	CExButton				*m_pVRModeButton;
 	vgui::Panel				*m_pVRModeBackground;
